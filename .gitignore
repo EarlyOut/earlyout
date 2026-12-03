@@ -38,6 +38,10 @@ contracts/lib/
 .vercel/
 web/.vercel/
 
-# Foundry broadcast logs (the live deployment record is contracts/deployments/ and docs/studio/)
+# Foundry broadcast logs (the live deployment record is contracts/deployments/ and projectDocs/studio/)
 contracts/broadcast/
 cre/**/.cre_build_tmp.js
+
+# Local-only areas: personal notes and plans, design-tool notes
+docs/
+.hallmark/
