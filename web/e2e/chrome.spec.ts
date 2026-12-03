@@ -89,4 +89,16 @@ test.describe("Chrome", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Open menu" })).toBeFocused();
   });
+
+  test("app menu fills the screen height, not the header's", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phone menu only");
+    await page.goto("/sell");
+    await page.getByRole("button", { name: "Open menu" }).click();
+    const dialog = page.getByRole("dialog", { name: "App sections menu" });
+    await expect(dialog).toBeVisible();
+    const viewport = page.viewportSize()!;
+    await expect.poll(async () => (await dialog.boundingBox())?.height ?? 0).toBeGreaterThan(viewport.height - 40);
+    const last = APP_NAV.at(-1)!.items.at(-1)!;
+    await expect(dialog.getByRole("link", { name: last.label, exact: true })).toBeInViewport();
+  });
 });
