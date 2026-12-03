@@ -223,7 +223,14 @@ export function Stage({ enabled, children, className = "" }: { enabled: boolean;
         py.set(0);
       }}
     >
-      <motion.div style={{ rotateX, rotateY }}>{children}</motion.div>
+      <div className="relative isolate overflow-hidden rounded-[28px] border border-hairline bg-surface-2 px-3 pb-5 pt-8 shadow-[var(--shadow-card)] sm:px-10 sm:pb-8 sm:pt-14">
+        <div aria-hidden className="a-field a-field--center opacity-60" />
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 [background-image:radial-gradient(color-mix(in_oklch,var(--color-ink)_14%,transparent)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(70%_70%_at_50%_45%,#000,transparent)]"
+        />
+        <motion.div style={{ rotateX, rotateY }}>{children}</motion.div>
+      </div>
     </div>
   );
 }
@@ -283,14 +290,14 @@ export function CardShell({
       transition={show ? { duration: 0.55, ease: EASE, delay: enterDelay } : { duration: 0 }}
     >
       <motion.div
-        className="relative h-full rounded-[10px] bg-surface ring-1 ring-hairline shadow-[0_1px_2px_rgba(40,30,10,0.05),0_12px_28px_-16px_rgba(40,30,10,0.32)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.4),0_14px_30px_-14px_rgba(0,0,0,0.8)]"
+        className="relative h-full rounded-[18px] bg-surface ring-1 ring-hairline shadow-[0_1px_2px_rgba(20,26,46,0.05),0_18px_40px_-20px_rgba(30,40,90,0.35)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.4),0_14px_30px_-14px_rgba(0,0,0,0.8)]"
         initial={false}
         animate={{ y: active ? -4 : 0, scale: active ? 1.02 : 1 }}
         transition={spring}
       >
         <motion.span
           aria-hidden
-          className={`pointer-events-none absolute -inset-px rounded-[11px] ring-2 ${RING[tone]}`}
+          className={`pointer-events-none absolute -inset-px rounded-[19px] ring-2 ${RING[tone]}`}
           initial={false}
           animate={{ opacity: active ? 1 : 0 }}
           transition={{ duration: 0.35, delay: active ? activeDelay : 0 }}
@@ -299,7 +306,7 @@ export function CardShell({
           <motion.span
             key={pulse}
             aria-hidden
-            className={`pointer-events-none absolute -inset-px rounded-[11px] ring-2 ${RIPPLE[tone]}`}
+            className={`pointer-events-none absolute -inset-px rounded-[19px] ring-2 ${RIPPLE[tone]}`}
             initial={{ opacity: 0, scale: 1 }}
             animate={{ opacity: [0.7, 0], scale: [1, 1.05] }}
             transition={{ duration: 0.9, ease: EASE, delay: activeDelay }}
@@ -327,12 +334,12 @@ export function NodeCard({
 } & Omit<Parameters<typeof CardShell>[0], "children">) {
   return (
     <CardShell tone={tone} {...shell}>
-      <div className="flex items-start gap-3 p-3">
-        <span className={`grid size-9 shrink-0 place-items-center rounded-lg ring-1 ring-inset ${CHIP[tone]}`}>
+      <div className="flex items-start gap-3 p-3.5">
+        <span className={`grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset ${CHIP[tone]}`}>
           <Icon size={18} strokeWidth={1.75} aria-hidden />
         </span>
         <div className="min-w-0 pt-px">
-          <div className="text-[14px] font-medium leading-snug text-ink">{title}</div>
+          <div className="text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ink">{title}</div>
           <div className="mt-0.5 text-[12.5px] leading-snug text-muted">{sub}</div>
           {extra}
         </div>
@@ -526,7 +533,7 @@ export function Note({ at, align = "center", show, children }: { at: Pt; align?:
   return (
     <motion.span
       aria-hidden
-      className="absolute z-[7] whitespace-nowrap font-mono text-[10.5px] font-medium uppercase leading-4 tracking-[0.08em] text-muted"
+      className="absolute z-[7] whitespace-nowrap text-[12px] font-medium leading-4 text-muted"
       style={{ left: at[0], top: at[1], translate: `${tx} -50%` }}
       initial={false}
       animate={{ opacity: show ? 1 : 0 }}
@@ -543,29 +550,32 @@ export function Note({ at, align = "center", show, children }: { at: Pt; align?:
 /// emphasised and its rule fills over the step's duration.
 export function Steps({ steps, active, cycle, durations }: { steps: readonly string[]; active: number; cycle: number; durations: readonly number[] }) {
   return (
-    <ol className="mt-6 grid gap-x-5 gap-y-2.5 sm:grid-cols-3">
+    <ol className="mt-4 grid gap-3 sm:grid-cols-3">
       {steps.map((s, i) => {
         const on = active === i;
         return (
-          <li key={s} className="relative pt-3">
-            <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 overflow-hidden rounded-full bg-hairline">
+          <li
+            key={s}
+            className={`relative overflow-hidden rounded-2xl border p-4 transition-[background-color,border-color,box-shadow] duration-300 ${on ? "border-transparent bg-surface shadow-[var(--shadow-card)]" : "border-hairline bg-transparent"}`}
+          >
+            <span className={`flex gap-3 text-[14px] leading-snug transition-colors duration-300 ${active < 0 ? "text-ink-2" : on ? "text-ink" : "text-muted"}`}>
+              <span
+                className={`num grid size-7 shrink-0 place-items-center rounded-full text-[12.5px] font-semibold transition-colors duration-300 ${on ? "bg-ink text-canvas" : "bg-sunk text-ink-2"}`}
+              >
+                {i + 1}
+              </span>
+              <span className="pt-1">{s}</span>
+            </span>
+            <span aria-hidden className="absolute inset-x-4 bottom-0 h-[3px] overflow-hidden rounded-full">
               {on && (
                 <motion.span
                   key={cycle}
-                  className="absolute inset-0 origin-left rounded-full bg-brand"
+                  className="absolute inset-0 origin-left rounded-full bg-[linear-gradient(90deg,var(--color-brand),var(--color-brand-2))]"
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: durations[i] / 1000, ease: "linear" }}
                 />
               )}
-            </span>
-            <span className={`flex gap-2.5 text-[13.5px] leading-snug transition-colors duration-300 ${active < 0 ? "text-ink-2" : on ? "text-ink" : "text-muted"}`}>
-              <span
-                className={`num mt-px grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-medium transition-colors duration-300 ${on ? "bg-brand text-canvas" : "bg-sunk text-ink-2"}`}
-              >
-                {i + 1}
-              </span>
-              <span>{s}</span>
             </span>
           </li>
         );

@@ -7,7 +7,7 @@ import { fmtBps } from "@/lib/format";
 import { indicativeBid } from "@/lib/pricing";
 import type { Fund } from "@/lib/types";
 
-type Params = { baseBps: number; utilBps: number; creditBps: number; volBps: number };
+export type Params = { baseBps: number; utilBps: number; creditBps: number; volBps: number };
 type Terms = { base: number; util: number; time: number; credit: number; total: number };
 
 const DAY = 86400;
@@ -19,7 +19,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 /// The four spread terms for a claim paying out in `days`, from the vault's own
 /// quote formula (`indicativeBid`) so the explorer never drifts from the app.
 /// The time term is what the formula adds beyond the three flat terms.
-function termsAt(days: number, p: Params): Terms {
+export function termsAt(days: number, p: Params): Terms {
   const fund: Fund = {
     address: "0x0000000000000000000000000000000000000000",
     symbol: "",
@@ -120,20 +120,20 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
   ];
 
   return (
-    <div className="text-left">
+    <div className="rounded-[28px] border border-hairline bg-surface p-5 text-left shadow-[var(--shadow-card)] sm:p-8">
       <div ref={wrap} className="relative w-full" style={{ height: HEIGHT }}>
         {width > 0 && (
           <svg width={width} height={HEIGHT} role="img" aria-label={chartLabel} className="block overflow-visible">
             {yTicks.map((tick) => (
               <g key={tick}>
                 <line x1={PAD.l} x2={PAD.l + w} y1={sy(tick * 100)} y2={sy(tick * 100)} className="stroke-hairline" />
-                <text x={PAD.l - 8} y={sy(tick * 100)} dy="0.32em" textAnchor="end" className="num fill-muted font-mono text-[11px]">
+                <text x={PAD.l - 8} y={sy(tick * 100)} dy="0.32em" textAnchor="end" className="num fill-muted text-[12px]">
                   {tick}%
                 </text>
               </g>
             ))}
             {[0, 30, 60, 90, 120, 150, 180].map((d) => (
-              <text key={d} x={sx(d)} y={HEIGHT - 6} textAnchor="middle" className="num fill-muted font-mono text-[11px]">
+              <text key={d} x={sx(d)} y={HEIGHT - 6} textAnchor="middle" className="num fill-muted text-[12px]">
                 {d === 0 ? "now" : `${d}d`}
               </text>
             ))}
@@ -191,7 +191,7 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
               x={labelX}
               y={labelY}
               textAnchor={labelLeft ? "end" : "start"}
-              className="num fill-ink stroke-surface font-mono text-[11px] font-medium"
+              className="num fill-ink stroke-surface text-[12.5px] font-semibold"
               strokeWidth={4}
               strokeLinejoin="round"
               style={{ paintOrder: "stroke" }}
@@ -204,14 +204,14 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
 
       <div className="mt-4">
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={inputId} className="t-label">
+          <label htmlFor={inputId} className="text-[13px] font-medium text-ink-2">
             Days to payout
           </label>
           <span className="num text-[13px] text-ink">
             {days} {days === 1 ? "day" : "days"}
           </span>
         </div>
-        <div className="mt-2 rounded-[3px] has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-brand has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-canvas">
+        <div className="mt-2 rounded-full has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-brand has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-canvas">
           <input
             id={inputId}
             type="range"
@@ -233,7 +233,7 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
 
       <dl className="mt-3 text-[14px]">
         {rows.map((r) => (
-          <div key={r.label} className="rule-dashed flex items-baseline justify-between gap-3 py-2">
+          <div key={r.label} className="flex items-baseline justify-between gap-3 border-b border-hairline py-2.5">
             <dt className="flex items-center gap-2 text-ink-2">
               <span aria-hidden className={`size-2 shrink-0 rounded-[2px] ${r.swatch}`} />
               {r.label}
