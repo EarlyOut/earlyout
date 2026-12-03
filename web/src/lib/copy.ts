@@ -274,7 +274,7 @@ export const COPY = {
       members: [
         { name: "Satyam Sharma", role: "Co-founder" },
         { name: "Shreyas Thakur", role: "Co-founder" },
-        { name: "Dex", role: "Co-founder" },
+        { name: "Carol Franco De la Quintana", role: "Co-founder" },
       ],
     },
     open: { title: "Everything is in the open.", github: "GitHub", studio: "Arc Studio project" },
