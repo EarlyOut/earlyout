@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "../brand/Logo";
-import { REPO, STUDIO } from "./links";
+import { LINKEDIN, REPO, STUDIO, X_PROFILE } from "./links";
 import { ThemeToggle } from "../ThemeToggle";
 import { TestnetStrip } from "../TestnetStrip";
 import { buttonClass } from "../ui/primitives";
@@ -145,7 +145,7 @@ const F = COPY.footer;
 const FOOT: [string, [string, string][]][] = [
   [F.columns.product, [["/sell", "Sell"], ["/vault", "Vault"], ["/book", "Open claims"], ["/status", "Oracle and risk"]]],
   [F.columns.audiences, [["/holders", N.holders], ["/liquidity", N.liquidity], ["/platforms", N.platforms]]],
-  [F.columns.company, [["/company", N.company], ["/security", N.security], ["/docs", N.docs], ["/legal", "Legal"]]],
+  [F.columns.company, [["/company", N.company], ["/security", N.security], ["/docs", N.docs], ["/legal", "Legal"], [LINKEDIN, "LinkedIn"], [X_PROFILE, "X"]]],
   [F.columns.build, [[REPO, "GitHub"], [STUDIO, "Arc Studio"]]],
 ];
 
