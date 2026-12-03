@@ -4,6 +4,7 @@ import { Menu, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MarketStrip } from "./MarketStrip";
 import { groupFor } from "./nav";
 import { SidebarBody } from "./Sidebar";
@@ -12,7 +13,10 @@ import { TestnetStrip } from "../TestnetStrip";
 import { COPY } from "@/lib/copy";
 
 /// Above the content: the testnet strip, then the live market strip and the
-/// wallet. Below lg a menu button opens the sidebar as a left sheet.
+/// wallet. Below lg a menu button opens the sidebar as a left sheet. The sheet
+/// and its overlay render into document.body: the header's backdrop blur makes
+/// it the containing block for fixed children, which would size them to the
+/// header instead of the screen.
 export function AppTopBar() {
   const path = usePathname();
   const reduce = useReducedMotion();
@@ -64,6 +68,8 @@ export function AppTopBar() {
           <ConnectButton />
         </div>
       </div>
+      {typeof document !== "undefined" &&
+        createPortal(
       <AnimatePresence>
         {open && (
           <>
@@ -93,7 +99,9 @@ export function AppTopBar() {
             </motion.div>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+          document.body,
+        )}
     </header>
   );
 }
