@@ -43,14 +43,10 @@ test.describe("Home", () => {
     await expect.poll(() => seen(later), { timeout: 1_000 }).toBeGreaterThan(0.99);
   });
 
-  test("doors rewrite the sheet", async ({ page }) => {
+  test("hero actions lead to a quote and to how a sale works", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("radio", { name: "I provide USDC" }).click();
-    await expect(hero(page).getByText("Share price")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open the vault" })).toBeVisible();
-    await page.getByRole("radio", { name: "I run a platform" }).click();
-    await expect(hero(page).getByText("GET /api/quote")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Read the API" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Get a quote" }).first()).toHaveAttribute("href", "/sell");
+    await expect(page.getByRole("link", { name: "How a sale works" })).toHaveAttribute("href", "/holders");
   });
 
   test("home has no judge material", async ({ page }) => {
@@ -71,14 +67,15 @@ test.describe("Home", () => {
     await expect(page.getByText("JTRSY", { exact: true })).toBeVisible();
   });
 
-  test("spread explorer slider updates the time term", async ({ page }) => {
+  test("discount board updates the time term", async ({ page }) => {
     await page.goto("/");
-    const slider = page.getByRole("slider", { name: "Days to payout" });
-    await slider.scrollIntoViewIfNeeded();
-    const row = page.getByTestId("explorer-time");
+    const days = page.getByRole("radiogroup", { name: "Days until the fund pays" });
+    await days.scrollIntoViewIfNeeded();
+    const row = page.getByTestId("board-time");
     const before = await row.innerText();
-    await slider.fill("30");
+    await days.getByRole("radio", { name: "180 days" }).click();
     await expect(row).not.toHaveText(before);
+    await expect(days.getByRole("radio", { name: "180 days" })).toHaveAttribute("aria-checked", "true");
   });
 
   test("hero never fakes BUY", async ({ page, isMobile }) => {

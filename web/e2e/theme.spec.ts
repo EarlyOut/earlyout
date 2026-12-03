@@ -7,16 +7,16 @@ test.describe("Theme", () => {
     await page.addInitScript(() => localStorage.setItem("theme", "dark"));
     await page.goto("/");
     await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-    expect(await page.evaluate(bodyBg)).toBe("rgb(8, 18, 28)");
+    expect(await page.evaluate(bodyBg)).toBe("rgb(12, 18, 32)");
   });
 
-  test("light canvas is warm paper with the serif display face", async ({ browser }) => {
+  test("light canvas is the cool white with the Inter Tight face", async ({ browser }) => {
     const ctx = await browser.newContext({ colorScheme: "light" });
     const page = await ctx.newPage();
     await page.goto("/");
-    expect(await page.evaluate(bodyBg)).toBe("rgb(238, 247, 253)");
-    const serif = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--font-serif").trim());
-    expect(serif).not.toBe("");
+    expect(await page.evaluate(bodyBg)).toBe("rgb(252, 252, 254)");
+    const face = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+    expect(face).toMatch(/Inter Tight/);
     await ctx.close();
   });
 });
