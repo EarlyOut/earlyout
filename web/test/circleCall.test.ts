@@ -5,7 +5,7 @@ import { toCircleCall } from "../src/lib/circleCall.ts";
 
 const abi = parseAbi([
   "function approve(address spender, uint256 amount) returns (bool)",
-  "function sellAndBridge(address fund, uint256 amount, uint256 minPayout, uint32 destinationDomain, bytes32 recipient, uint256 maxFee) returns (uint256)",
+  "function settle(address fund, uint64 settleAt, uint32 maxSteps, bytes32 tag)",
   "function setAllowlisted(address who, bool ok)",
 ]);
 
@@ -17,9 +17,9 @@ test("a typed call becomes Circle's signature and string parameters", () => {
 });
 
 test("small ints, bytes32 and bools keep their meaning", () => {
-  const r = toCircleCall(abi, "sellAndBridge", ["0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F", 2n, 1n, 6, `0x${"0".repeat(63)}1`, 58529n]);
-  assert.equal(r.abiFunctionSignature, "sellAndBridge(address,uint256,uint256,uint32,bytes32,uint256)");
-  assert.deepEqual(r.abiParameters, ["0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F", "2", "1", "6", `0x${"0".repeat(63)}1`, "58529"]);
+  const r = toCircleCall(abi, "settle", ["0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F", 1700000000n, 26, `0x${"0".repeat(63)}1`]);
+  assert.equal(r.abiFunctionSignature, "settle(address,uint64,uint32,bytes32)");
+  assert.deepEqual(r.abiParameters, ["0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F", "1700000000", "26", `0x${"0".repeat(63)}1`]);
   assert.deepEqual(toCircleCall(abi, "setAllowlisted", ["0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F", true]).abiParameters, [
     "0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F",
     true,

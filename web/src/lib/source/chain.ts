@@ -3,9 +3,8 @@ import { decodeEventLog, erc20Abi as viemErc20, maxUint256 } from "viem";
 import { getAccount, switchChain, writeContract } from "wagmi/actions";
 import { arcTestnet, USDC_ADDRESS, wagmiConfig } from "../chain";
 import { circleAccount, circleWrite } from "../circle/wallet";
-import { addresses, payoutRouter } from "../addresses";
-import { CCTP_CHAINS, toBytes32 } from "../cctp";
-import { payoutRouterAbi, vaultAbi, wrapperAbi } from "../abi";
+import { addresses } from "../addresses";
+import { vaultAbi, wrapperAbi } from "../abi";
 import type { Account, ClaimPosition, Fund, Holding, Quote, Receipt, Source, VaultState } from "../types";
 import { fromWire } from "../wire";
 
@@ -150,22 +149,6 @@ export const chainSource: Source = {
     return { hash, ...saleFromLogs(receipt.logs) };
   },
 
-  async sellAndBridge(fund, amount, minPayout, to, maxFee): Promise<Receipt> {
-    if (!payoutRouter) throw new Error("Paying out to other chains is not set up");
-    const me = requireAccount();
-    await ensureChain();
-    await ensureAllowance(fund, me, payoutRouter, amount);
-    const { hash, receipt } = await send(() =>
-      write({
-        chainId,
-        address: payoutRouter!,
-        abi: payoutRouterAbi,
-        functionName: "sellAndBridge",
-        args: [fund, amount, minPayout, CCTP_CHAINS[to].domain, toBytes32(me), maxFee],
-      }),
-    );
-    return { hash, ...saleFromLogs(receipt.logs), bridge: { to, maxFee } };
-  },
 
   async deposit(amount): Promise<Receipt> {
     const me = requireAccount();
