@@ -30,7 +30,7 @@ The daily NAV push is well inside the 96-hour `maxAge`, so funds do not halt on 
 
 ### What is deployed
 
-The live contracts were deployed on 6 November 2026 by Arc Studio (34 transactions, block 71057910) from the Studio deployer, using the same steps as `contracts/script/Deploy.s.sol` but one transaction at a time from `docs/studio/deploy-earlyout.ts`, with:
+The live contracts were deployed on 6 November 2026 by Arc Studio (34 transactions, block 71057910) from the Studio deployer, using the same steps as `contracts/script/Deploy.s.sol` but one transaction at a time from `projectDocs/studio/deploy-earlyout.ts`, with:
 
 ```
 NEW_OWNER=0xbc832e4FC6a9CBd9c35884Bc744e6499cBFf537B
@@ -42,7 +42,7 @@ INITIAL_NAV_8DP=111377320000
 INITIAL_NAV_UPDATED_AT=1793916047
 ```
 
-The vault and the issuer were then funded from the ops wallet. On 7 November Studio deployed eight more FundToken stand-ins (48 transactions, `docs/studio/deploy-earlyout-funds.ts`, block 71084972) and the ops wallet listed them in FundRegistry and posted their first NAV reports. The full transaction lists are in `docs/studio/04-deployment-transactions.md` and `docs/studio/06-more-funds.md`. Addresses: [03-contracts.md](03-contracts.md#deployed-addresses-arc-testnet-chain-5042002).
+The vault and the issuer were then funded from the ops wallet. On 7 November Studio deployed eight more FundToken stand-ins (48 transactions, `projectDocs/studio/deploy-earlyout-funds.ts`, block 71084972) and the ops wallet listed them in FundRegistry and posted their first NAV reports. The full transaction lists are in `projectDocs/studio/04-deployment-transactions.md` and `projectDocs/studio/06-more-funds.md`. Addresses: [03-contracts.md](03-contracts.md#deployed-addresses-arc-testnet-chain-5042002).
 
 ### Deploying a fresh set with Foundry
 
@@ -167,4 +167,4 @@ The judge route, NAV push and issuer switch all stop at 2 USDC of native balance
 | `POST /api/issuer-status` | Operator | `DEMO_TOKEN` in `x-demo-token`, fails closed |
 | `POST /api/nav/push` | Operator or Vercel cron | `DEMO_TOKEN` or `CRON_SECRET`, fails closed |
 
-The demo video procedure is in `docs/demo-script.md`.
+The demo video procedure is in `projectDocs/demo-script.md`.

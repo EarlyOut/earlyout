@@ -47,7 +47,7 @@ bun run dev
 - Seven contracts in `contracts/`: FundRegistry, NavOracle, IssuerStub, ClaimToken, ClaimWrapper, FundToken, Vault. Tests in `contracts/test/`, deploy script in `contracts/script/Deploy.s.sol`.
 - OpenZeppelin Contracts 5.7.0 is vendored in `lib/openzeppelin-contracts/contracts/` and mapped in `foundry.toml` and `remappings.txt`.
 - `context/abi.ts` is the interface the app and indexer consume. Do not change any signature in it.
-- Security review: `docs/studio-review.md`. One High finding (LP gain sniping around settlement) is open pending a decision.
+- Security review: `../projectDocs/studio/02-security-review.md`. One High finding (LP gain sniping around settlement) is open pending a decision.
 - Nothing is deployed yet.
 
 ## Deployment (Arc Testnet, chain 5042002)

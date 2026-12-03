@@ -131,10 +131,10 @@ sequenceDiagram
 
 The project started in Arc Studio. At 18:55 IST on 6 November we pitched Earlyout to Studio's agent and planned the build and the prize scope with it (Thread 1 of the project). The contract code was then drafted with Claude Code and brought back into the same Studio project at 20:46 (Thread 2), which:
 
-1. installed the dependencies, ran our 50-test Foundry suite and its security review, fixed five Medium findings and added 13 tests (63 pass) ([`docs/studio/01-review-and-test.md`](docs/studio/01-review-and-test.md), [`02-security-review.md`](docs/studio/02-security-review.md));
-2. created a Circle developer-controlled wallet in the workspace and deployed and configured all contracts from it, 34 transactions, then handed ownership to our ops wallet ([`03-deploy.md`](docs/studio/03-deploy.md), [`04-deployment-transactions.md`](docs/studio/04-deployment-transactions.md));
-3. built a web app inside Studio against the deployed contracts ([`studio-app/`](studio-app), [`05-studio-web-app.md`](docs/studio/05-studio-web-app.md));
-4. deployed eight more fund stand-ins on 7 November ([`06-more-funds.md`](docs/studio/06-more-funds.md)).
+1. installed the dependencies, ran our 50-test Foundry suite and its security review, fixed five Medium findings and added 13 tests (63 pass) ([`projectDocs/studio/01-review-and-test.md`](projectDocs/studio/01-review-and-test.md), [`02-security-review.md`](projectDocs/studio/02-security-review.md));
+2. created a Circle developer-controlled wallet in the workspace and deployed and configured all contracts from it, 34 transactions, then handed ownership to our ops wallet ([`03-deploy.md`](projectDocs/studio/03-deploy.md), [`04-deployment-transactions.md`](projectDocs/studio/04-deployment-transactions.md));
+3. built a web app inside Studio against the deployed contracts ([`studio-app/`](studio-app), [`05-studio-web-app.md`](projectDocs/studio/05-studio-web-app.md));
+4. deployed eight more fund stand-ins on 7 November ([`06-more-funds.md`](projectDocs/studio/06-more-funds.md)).
 
 Circle tools used: USDC on Arc, Circle Wallets (the developer-controlled deployer), Arc Studio and its CLI (`arc-studio pull`).
 
@@ -174,11 +174,11 @@ Every item in Arc's judging email, and where to find it.
 | Arc asks for | Where it is |
 |---|---|
 | Arc Studio as the starting point | Earlyout was pitched and planned in our Studio project on 6 November at 18:55 IST (Thread 1). The contracts then went into the same project (Thread 2, from 20:46), where Studio tested and reviewed them, fixed five Medium findings, added 13 tests, deployed all 34 transactions from a Circle developer-controlled wallet and built an app against them. See [What Arc Studio did](#what-arc-studio-did) |
-| Arc Studio project URL | https://studio.arc.io/app/b9396e35-441e-4180-9444-965d2ad5dc59. Studio has no public share option, so the project opens for signed-in Studio users with access; every Thread 2 prompt and output is mirrored in [`docs/studio/`](docs/studio) |
+| Arc Studio project URL | https://studio.arc.io/app/b9396e35-441e-4180-9444-965d2ad5dc59. Studio has no public share option, so the project opens for signed-in Studio users with access; every Thread 2 prompt and output is mirrored in [`projectDocs/studio/`](projectDocs/studio) |
 | Live deployment | https://earlyout.vercel.app, on **Arc testnet** (chain 5042002). We have not deployed to Arc mainnet: the fund token and the issuer are stand-ins, the open High finding below is unfixed, and Arc's own guidance is to finish independent review before putting real funds on mainnet. The contracts and the deploy script are chain-agnostic, so a mainnet deployment is the same script with a different RPC |
 | Public repository | https://github.com/ETH-Global-Mumbai-2026/earlyout (MIT) |
 | What it does | The opening of this README and [How it works](#how-it-works) |
-| How we used Arc Studio | [What Arc Studio did](#what-arc-studio-did) and [`docs/studio/`](docs/studio) |
+| How we used Arc Studio | [What Arc Studio did](#what-arc-studio-did) and [`projectDocs/studio/`](projectDocs/studio) |
 | What Arc enables | [Why Arc](#why-arc-what-it-enables-that-other-chains-would-not), above |
 | Video walkthrough | https://ethglobal.com/showcase/earlyout-sa4m0: a live sale on Arc, the verdicts, the vault, and Arc Studio |
 | Public builder profiles | Satyam Sharma: GitHub [@SatyamDev803](https://github.com/SatyamDev803), X [@Satyam_S1603](https://x.com/Satyam_S1603). Dex: GitHub [@dexalien](https://github.com/dexalien), X [@dextroalien](https://x.com/dextroalien). Shreyas Thakur: GitHub [@ShreyasThakur0809](https://github.com/ShreyasThakur0809), X [@Shreyas__Thakur](https://x.com/Shreyas__Thakur) |
@@ -189,11 +189,11 @@ Every item in Arc's judging email, and where to find it.
 
 | Arc requirement | Where we meet it |
 |---|---|
-| Built in Arc Studio, shareable project URL | Studio project linked at the top. Studio has no public share option for projects, so the link opens for signed-in Studio users with access; every Thread 2 prompt and output is also mirrored in [`docs/studio/`](docs/studio) |
+| Built in Arc Studio, shareable project URL | Studio project linked at the top. Studio has no public share option for projects, so the link opens for signed-in Studio users with access; every Thread 2 prompt and output is also mirrored in [`projectDocs/studio/`](projectDocs/studio) |
 | Advanced stablecoin logic | Conditional verdicts, same-transaction multi-step settlement, USDC accounting and write-downs, above |
 | Connected to a web app | [earlyout.vercel.app](https://earlyout.vercel.app) and the Studio-built app in [`studio-app/`](studio-app) |
 | Working frontend and backend, architecture diagram | Live app, API routes in [`web/src/app/api/`](web/src/app/api), diagrams above |
-| Video and documentation | Demo video at the top; this README and `docs/` |
+| Video and documentation | Demo video at the top; this README and `projectDocs/` |
 
 ---
 
@@ -329,7 +329,7 @@ It runs `select().from(earlyout.claims).where(eq("status","open")).ownedBy(write
 | [`arkiv/reach.md`](arkiv/reach.md) | Reach, 25% |
 | [`arkiv/why-arkiv.md`](arkiv/why-arkiv.md) | Why Arkiv, 25% |
 | [`arkiv/how-you-use-arkiv.md`](arkiv/how-you-use-arkiv.md) | How we use Arkiv, 25% |
-| Public repo, open-source licence, AI use stated | MIT; [`docs/ai-usage.md`](docs/ai-usage.md) |
+| Public repo, open-source licence, AI use stated | MIT; [`projectDocs/ai-usage.md`](projectDocs/ai-usage.md) |
 
 ---
 
@@ -390,7 +390,7 @@ We reused only public libraries, unchanged:
 | Contracts | OpenZeppelin Contracts 5 (ERC-4626, ERC-1155, Ownable, ReentrancyGuard), forge-std |
 | Chainlink | `@chainlink/cre-sdk`, the CRE CLI, viem and zod; `IReceiver` follows the interface in Chainlink's CRE docs |
 | Arkiv | `@arkiv-network/sdk` |
-| Web | Next.js, React, wagmi, viem, TanStack Query, Tailwind CSS, Motion, lucide-react; the Averta font, licensed by the team; one shader component pasted from a public component library (`web/src/components/ui/portfolio-hero-with-paper-shaders.tsx`, see `docs/ai-usage.md`) |
+| Web | Next.js, React, wagmi, viem, TanStack Query, Tailwind CSS, Motion, lucide-react; the Averta font, licensed by the team; one shader component pasted from a public component library (`web/src/components/ui/portfolio-hero-with-paper-shaders.tsx`, see `projectDocs/ai-usage.md`) |
 
 ## Repository layout
 
@@ -401,7 +401,7 @@ We reused only public libraries, unchanged:
 | [`cre/`](cre) | Chainlink CRE project and the nav-bridge workflow |
 | [`studio-app/`](studio-app) | The app Arc Studio built in its own workspace against the deployed contracts (pulled with `arc-studio pull`; it runs in the Studio preview) |
 | [`arkiv/`](arkiv) | Arkiv judging files |
-| [`docs/`](docs) | `spec.md`, `build-plan.md`, `demo-script.md`, `ai-usage.md`, and the Arc Studio prompts and outputs in `studio/` |
+| [`projectDocs/`](projectDocs) | How the system works, page by page, plus `spec.md`, `build-plan.md`, `demo-script.md`, `ai-usage.md` and the Arc Studio prompts and outputs in `studio/` |
 | [`scripts/check.sh`](scripts/check.sh) | Local CI gate: forge test, lint, typecheck, build |
 
 ## Run it
@@ -433,18 +433,18 @@ We built and reviewed locally and committed in topic-sized batches, so most comm
 | 5 Nov, 21:00 | Hacking starts at ETHGlobal Mumbai | event schedule |
 | 6 Nov, 16:47 | Repository created: licence, README, build spec, Arkiv friction log | [first commits](https://github.com/ETH-Global-Mumbai-2026/earlyout/commits/main) |
 | 6 Nov, 18:55 | Idea pitched to Arc Studio's agent in our Studio project; build and prize scope planned with it | Studio project, Thread 1 |
-| 6 Nov, 20:46 | Contracts sent into our Arc Studio project (Thread 2); Studio installs dependencies, runs the suite and its security review, fixes five Medium findings | `docs/studio/01-review-and-test.md`, `02-security-review.md` |
+| 6 Nov, 20:46 | Contracts sent into our Arc Studio project (Thread 2); Studio installs dependencies, runs the suite and its security review, fixes five Medium findings | `projectDocs/studio/01-review-and-test.md`, `02-security-review.md` |
 | 6 Nov, about 21:00 | First deployment of the web app to Vercel | Vercel deployment list |
 | 6 Nov, 21:42 | First deploy to Arc Testnet from our own wallet with forge (later superseded) | [tx](https://explorer.testnet.arc.io/tx/0x521ed165a9b18589b7ba634a2c3d64e94e96ba3ae5713cd3d4b5754c562d2fb5) |
-| 6 Nov, 22:09 | Arc Studio deploys and configures all contracts from a Circle developer-controlled wallet: 34 transactions | [first tx](https://explorer.testnet.arc.io/tx/0xaee277c5d705aa62343818e0d7e3a1e8d41736d17cfc072e3f854620c2f5a1aa), `docs/studio/04-deployment-transactions.md` |
+| 6 Nov, 22:09 | Arc Studio deploys and configures all contracts from a Circle developer-controlled wallet: 34 transactions | [first tx](https://explorer.testnet.arc.io/tx/0xaee277c5d705aa62343818e0d7e3a1e8d41736d17cfc072e3f854620c2f5a1aa), `projectDocs/studio/04-deployment-transactions.md` |
 | 6 Nov, 22:51 | First real sale through `depositAndSell` | [tx](https://explorer.testnet.arc.io/tx/0x12aefa9df1553daadc4c026566387f0fdde7cf9af6a0153a5eac5e141973a5ee) |
 | 6 Nov, 22:58 | Deployed backend pushes the Chainlink ACRED NAV to the oracle | [tx](https://explorer.testnet.arc.io/tx/0x2487d33f9c961ad1065d47296f9de53314a5ce8ba622818391a7452c70948c3f) |
 | 6 Nov, 23:11 | Settlement of the demo claim; LP share price rises to 1.011360 | [tx](https://explorer.testnet.arc.io/tx/0x93ef49119e451814a6a8fbc88035459404d375377b23af1583bf3fe990dcf008) |
 | 6 Nov, 23:11 | First entities written to Arkiv | [tx](https://rabdi.explorer.arkiv.network/tx/0x30c138ad4af752e5e6b19eb49e0e730a3917aab532ee8274a5d5b952e95e615a) |
 | 6 Nov, 23:14 to 23:16 | Three CRE broadcasts: issuer OK, FAILED, restored | [OK](https://explorer.testnet.arc.io/tx/0xbeb579c3af949e857109a542ee9a03374f853dd7399062f2f7cd9ab7dba5622f), [FAILED](https://explorer.testnet.arc.io/tx/0x4fd0f3d19eb5b105d84696f71fa9fae2b026a0df552e03dd827e31986b2c5df7), [restored](https://explorer.testnet.arc.io/tx/0xc2ba3ffbce7b1d6543bc80251919a17446fe9de133f3670cd44a5875a5b2540f) |
 | 6 Nov, 23:18 and 23:33 | Reviewed work committed in topic-sized commits; CI passes | GitHub Actions runs |
-| 7 Nov, 00:00 | Arc Studio builds an app in its own workspace against the deployed contracts | `studio-app/`, `docs/studio/05-studio-web-app.md` |
-| 7 Nov, about 02:00 | Arc Studio deploys eight more fund stand-ins, each priced from its own Chainlink NAV feed | [first tx](https://explorer.testnet.arc.io/tx/0x50ce522234e26b921cd7e8c42d48f682fced7e8ec2eefe750cda961ac919cd50), `docs/studio/06-more-funds.md` |
+| 7 Nov, 00:00 | Arc Studio builds an app in its own workspace against the deployed contracts | `studio-app/`, `projectDocs/studio/05-studio-web-app.md` |
+| 7 Nov, about 02:00 | Arc Studio deploys eight more fund stand-ins, each priced from its own Chainlink NAV feed | [first tx](https://explorer.testnet.arc.io/tx/0x50ce522234e26b921cd7e8c42d48f682fced7e8ec2eefe750cda961ac919cd50), `projectDocs/studio/06-more-funds.md` |
 | 7 Nov, about 02:10 | Ops wallet lists them in FundRegistry and reports their Chainlink NAVs | [first listing](https://explorer.testnet.arc.io/tx/0xf2a12e5d056e8790fffa0bb6d041b0f136a80c93c4ea4c593b3775afa4949918) |
 | 7 Nov, 05:00 to 05:45 | End-to-end QA with a real MetaMask wallet; 17 fixes in nine commits, including recording each sale on Arkiv from its receipt | commits `71ae001` to `eff70b2` |
 
@@ -460,7 +460,7 @@ From 7 November on, work is committed in small topic commits, several at a time 
 
 ## How we used AI
 
-See [`docs/ai-usage.md`](docs/ai-usage.md) for the file-by-file record. In short: Arc Studio's agent reviewed, tested and deployed the contracts; Claude Code (Fable 5.1, later Opus 5.5) wrote the contracts' first draft, the web app, the indexer, the CRE workflow and these documents under our direction; every design decision, prompt and check was ours. The spec and planning files we directed it with are [`docs/spec.md`](docs/spec.md) and [`docs/build-plan.md`](docs/build-plan.md); every Thread 2 prompt sent to Arc Studio is in [`docs/studio/`](docs/studio).
+See [`projectDocs/ai-usage.md`](projectDocs/ai-usage.md) for the file-by-file record. In short: Arc Studio's agent reviewed, tested and deployed the contracts; Claude Code (Fable 5.1, later Opus 5.5) wrote the contracts' first draft, the web app, the indexer, the CRE workflow and these documents under our direction; every design decision, prompt and check was ours. The spec and planning files we directed it with are [`projectDocs/spec.md`](projectDocs/spec.md) and [`projectDocs/build-plan.md`](projectDocs/build-plan.md); every Thread 2 prompt sent to Arc Studio is in [`projectDocs/studio/`](projectDocs/studio).
 
 ## Licence
 

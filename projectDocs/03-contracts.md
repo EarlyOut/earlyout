@@ -261,7 +261,7 @@ How to run them without running the whole suite is in [08-development.md](08-dev
 
 Script terms for both funds: `maxAge` 96 hours, `volBps` 800, `creditBps` 150, `recoveryBps` 4000. ACRED: 90-day delay, 1-day window. ACREDd: 15-minute delay, 5-minute window. Globals: `baseBps` 50, `utilSlopeBps` 300.
 
-The live deployment was not made with `forge script`. Arc Studio deployed the same steps one transaction at a time from a TypeScript script (`docs/studio/deploy-earlyout.ts`), with `VAULT_SEED_USDC=0` and `ISSUER_FUND_USDC=0` because Foundry's local simulation cannot execute Arc USDC's blocklist precompile; the vault and issuer were funded from the ops wallet afterwards. See [09-deployment-and-operations.md](09-deployment-and-operations.md).
+The live deployment was not made with `forge script`. Arc Studio deployed the same steps one transaction at a time from a TypeScript script (`projectDocs/studio/deploy-earlyout.ts`), with `VAULT_SEED_USDC=0` and `ISSUER_FUND_USDC=0` because Foundry's local simulation cannot execute Arc USDC's blocklist precompile; the vault and issuer were funded from the ops wallet afterwards. See [09-deployment-and-operations.md](09-deployment-and-operations.md).
 
 ## Deployed addresses (Arc testnet, chain 5042002)
 

@@ -8,7 +8,7 @@ import {IssuerStub} from "../src/IssuerStub.sol";
 import {ClaimWrapper} from "../src/ClaimWrapper.sol";
 import {ERC4626} from "@openzeppelin/contracts/token/ERC20/extensions/ERC4626.sol";
 
-/// @dev Regression tests for the fixes made in the security review (docs/studio-review.md).
+/// @dev Regression tests for the fixes made in the security review (projectDocs/studio/02-security-review.md).
 contract ReviewFixesTest is Base {
     // ------------------------------------------------------------ NavOracle: future timestamps
 

@@ -247,7 +247,7 @@ export const COPY = {
     kicker: "Security",
     title: "Reviewed, tested, and plain about what is left.",
     lede: "The contracts went through Arc Studio's security review and Slither before deployment. This is testnet software and it has not been audited.",
-    review: { title: "All six findings fixed: five medium and one high.", note: "81 Foundry tests pass. The full report is in docs/studio in the repository." },
+    review: { title: "All six findings fixed: five medium and one high.", note: "81 Foundry tests pass. The full report is in projectDocs/studio in the repository." },
     open: {
       title: "Settlement gains go to the LPs who funded them.",
       body: "Each claim the vault holds gains value a little every day, from the day it is bought to its payout date. Money deposited just before a settlement and withdrawn just after gets no share of that gain. The only change left at settlement is any move in NAV since the vault bought the claim.",

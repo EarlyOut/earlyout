@@ -39,7 +39,7 @@ Arc Studio project: https://studio.arc.io/app/b9396e35-441e-4180-9444-965d2ad5dc
 
 ### Phase 1: contracts (done)
 
-Seven contracts and a deploy script, sent into our Arc Studio app with the CLI. Studio installed OpenZeppelin 5.7.0, ran the suite, ran its security review and Slither, fixed five Medium findings and added 13 tests. Pulled back with `arc-studio pull`. 63 tests pass in `contracts/`. Prompts and the full report are in `docs/studio/`.
+Seven contracts and a deploy script, sent into our Arc Studio app with the CLI. Studio installed OpenZeppelin 5.7.0, ran the suite, ran its security review and Slither, fixed five Medium findings and added 13 tests. Pulled back with `arc-studio pull`. 63 tests pass in `contracts/`. Prompts and the full report are in `projectDocs/studio/`.
 
 Interface the app relies on: `Vault.quote`, `quoteFund`, `sell`, `buy`, `settle`, `markImpaired`; `ClaimWrapper.depositAndSell`, `claimFund`, `claimSettleAt`; `NavOracle.onReport` and `getNav`; events `ClaimMinted`, `ClaimSold`, `ClaimBought`, `ClaimSettled`, `FundImpaired`, `NavUpdated`. `pnpm check:abi` in `web/` verifies the app's ABI against the compiled contracts.
 

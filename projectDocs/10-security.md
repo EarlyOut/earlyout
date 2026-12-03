@@ -1,6 +1,6 @@
 # 10. Security
 
-Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6 November 2026, recorded in `docs/studio/02-security-review.md`) and no independent audit. Its one High finding (LP gain sniping) was fixed on 20 November 2026. Nothing here is ready for real money; the checklist at the end lists what is missing.
+Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6 November 2026, recorded in `projectDocs/studio/02-security-review.md`) and no independent audit. Its one High finding (LP gain sniping) was fixed on 20 November 2026. Nothing here is ready for real money; the checklist at the end lists what is missing.
 
 ## Assets and actors
 
@@ -48,7 +48,7 @@ Scope: FundRegistry, NavOracle, IssuerStub, ClaimToken, ClaimWrapper, FundToken,
 
 ### Fixed: High, LP gain sniping
 
-Found by the review: claims sat in `totalAssets()` at cost and the whole gain appeared in one step when `settle` ran, while `deposit` and `redeem` are always open. Capital that arrived just before a settlement took a pro-rata share of a gain earlier LPs funded. The proof of concept (`docs/studio/poc/LpGainSniping.t.sol.txt`): an attacker who deposited 1,000,000 USDC, called `settle` and redeemed kept 606.50 USDC of a 667.15 USDC gain.
+Found by the review: claims sat in `totalAssets()` at cost and the whole gain appeared in one step when `settle` ran, while `deposit` and `redeem` are always open. Capital that arrived just before a settlement took a pro-rata share of a gain earlier LPs funded. The proof of concept (`projectDocs/studio/poc/LpGainSniping.t.sol.txt`): an attacker who deposited 1,000,000 USDC, called `settle` and redeemed kept 606.50 USDC of a 667.15 USDC gain.
 
 Fix (20 November 2026, review option 1): each position carries a value that rises on a straight line from purchase to its payout date, toward its value at the purchase NAV (`Vault.positionValue`). Each fund keeps the sum of its claims' lines as two running totals plus a payout-date queue, so `totalAssets()` does not loop over open claims and there is no limit on how many a fund can have; claims that reach their payout date are folded out of the totals by `fold` (permissionless, and automatic on sales, buys, settlements, deposits and withdrawals). `sell`, `buy` and `settle` checkpoint the line, so several sales into one claim stay exact. Sales that would pay nothing get REFUSE "Amount too small". What remains at settlement is NAV drift since purchase, which can span the full settlement delay (90 days for ACRED); a buy from the vault can also move `totalAssets` by a few basis points, since the buy price leaves out the base and usage terms. The proof of concept is now `test_snipingNoLongerPays` in `contracts/test/VaultAccrual.t.sol`: the attacker makes at most 1 USDC and the LP keeps at least 99% of the gain. The Vault was redeployed alone (`contracts/script/DeployVault.s.sol`) and the wrapper repointed; the old vault (`VaultV1` in `deployments/arc-testnet.json`) holds one claim until it settles on 10 February 2027.
 
