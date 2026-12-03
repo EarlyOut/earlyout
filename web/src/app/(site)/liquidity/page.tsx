@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CTA, PageHeader, Section } from "@/components/site/blocks";
+import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
 import { VaultFigures } from "@/components/site/VaultFigures";
 import { SpreadExplorer } from "@/components/diagrams/SpreadExplorer";
 import { COPY } from "@/lib/copy";
@@ -21,7 +21,7 @@ export default function Liquidity() {
       <Section tint layout="split" title={C.buys.title} lede={C.buys.lede}>
         <ul className="grid gap-4 text-[15px] leading-relaxed text-ink-2">
           {C.buys.points.map((p) => (
-            <li key={p} className="border-t border-ink pt-3">
+            <li key={p} className="border-t border-hairline pt-3">
               {p}
             </li>
           ))}
@@ -29,9 +29,7 @@ export default function Liquidity() {
       </Section>
 
       <Section layout="split" title={C.earns.title} lede={C.earns.lede}>
-        <div className="sheet p-5 sm:p-6">
-          <SpreadExplorer baseBps={50} utilBps={0} creditBps={150} volBps={800} />
-        </div>
+        <SpreadExplorer baseBps={50} utilBps={0} creditBps={150} volBps={800} />
       </Section>
 
       <Section tint title={C.risks.title}>
@@ -45,9 +43,9 @@ export default function Liquidity() {
         </div>
       </Section>
 
-      <Section>
+      <CloseBand title={C.closing.title} lede={C.closing.lede}>
         <CTA href="/vault">{C.cta}</CTA>
-      </Section>
+      </CloseBand>
     </>
   );
 }

@@ -3,8 +3,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Reveal } from "../motion/Reveal";
-import { GlassBackdrop } from "../art/GlassBackdrop";
-import { GLASS_BG } from "../art/glass";
 import { buttonClass } from "../ui/buttonClass";
 
 export function Container({ children, className }: { children: ReactNode; className?: string }) {
@@ -49,7 +47,7 @@ export function Section({
     </Reveal>
   );
   return (
-    <section id={id} data-layout={layout} className={cn("py-16 sm:py-24", tint && "border-y border-hairline bg-surface-2", layout === "bleed" && "border-t border-hairline", className)}>
+    <section id={id} data-layout={layout} className={cn("py-16 sm:py-24", tint && "bg-surface-2", layout === "bleed" && "border-t border-hairline", className)}>
       <Container>
         {layout === "split" ? (
           <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
@@ -67,22 +65,37 @@ export function Section({
   );
 }
 
-export function PageHeader({ eyebrow, title, lede, glass }: { eyebrow: string; title: ReactNode; lede?: ReactNode; glass?: boolean }) {
-  const body = (
-    <Container className={cn("relative pb-10 pt-14 sm:pb-14 sm:pt-20", glass && "py-20 sm:py-28")}>
-      <Reveal y={10}>
-        <div className={cn("t-label", glass && "!text-ink-2")}>{eyebrow}</div>
-        <h1 className="t-hero mt-4 max-w-4xl">{title}</h1>
-        {lede && <p className={cn("t-lede mt-6 max-w-2xl text-ink-2", glass && "!text-ink")}>{lede}</p>}
-      </Reveal>
-    </Container>
-  );
-  if (!glass) return body;
+export function PageHeader({ eyebrow, title, lede, children }: { eyebrow: string; title: ReactNode; lede?: ReactNode; glass?: boolean; children?: ReactNode }) {
   return (
-    <div className={cn("relative overflow-hidden", GLASS_BG)}>
-      <GlassBackdrop />
-      {body}
+    <div className="relative isolate overflow-hidden">
+      <div className="a-field" aria-hidden />
+      <Container className="relative pb-16 pt-16 sm:pb-24 sm:pt-24">
+        <Reveal y={10}>
+          <span className="a-pill">{eyebrow}</span>
+          <h1 className="t-hero mt-6 max-w-4xl">{title}</h1>
+          {lede && <p className="mt-6 max-w-2xl text-[1.1875rem] leading-relaxed text-ink-2">{lede}</p>}
+          {children && <div className="mt-8 flex flex-wrap gap-3">{children}</div>}
+        </Reveal>
+      </Container>
     </div>
+  );
+}
+
+/// The band that ends a site page: one headline, one line and its actions,
+/// centred on the soft colour field, running straight into the footer.
+export function CloseBand({ title, lede, children, note }: { title: ReactNode; lede?: ReactNode; children: ReactNode; note?: ReactNode }) {
+  return (
+    <section className="relative isolate overflow-hidden py-24 text-center sm:py-32">
+      <div className="a-field a-field--center opacity-70" aria-hidden />
+      <Container>
+        <Reveal>
+          <h2 className="t-page mx-auto max-w-3xl">{title}</h2>
+          {lede && <p className="mx-auto mt-5 max-w-xl text-[1.125rem] leading-relaxed text-ink-2">{lede}</p>}
+          <div className="mt-9 flex flex-wrap justify-center gap-3">{children}</div>
+          {note && <p className="t-caption mx-auto mt-8 max-w-xl">{note}</p>}
+        </Reveal>
+      </Container>
+    </section>
   );
 }
 
@@ -118,9 +131,9 @@ export function Grid({ children, cols = 3 }: { children: ReactNode; cols?: 2 | 3
 
 export function Tile({ index, title, children }: { index?: string; title: ReactNode; children: ReactNode }) {
   return (
-    <div className="h-full border-t border-ink pt-4">
-      {index && <div className="t-label">{index}</div>}
-      <h3 className={cn("text-[17px] font-medium tracking-[-0.01em] text-ink", index && "mt-2")}>{title}</h3>
+    <div className="h-full rounded-[22px] bg-surface p-6 shadow-[var(--shadow-card)] sm:p-7">
+      {index && <div className="grid size-9 place-items-center rounded-[10px] bg-ink text-[14px] font-semibold text-canvas">{index.replace(/^0/, "")}</div>}
+      <h3 className={cn("text-[1.25rem] font-semibold tracking-[-0.025em] text-ink", index && "mt-5")}>{title}</h3>
       <div className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{children}</div>
     </div>
   );
@@ -149,7 +162,7 @@ export function CTA({ href, children, variant = "primary" }: { href: string; chi
 
 export function Code({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-[4px] border border-hairline bg-sunk p-5 font-mono text-[13px] leading-relaxed text-ink-2">
+    <pre className="overflow-x-auto rounded-2xl bg-ink p-6 font-mono text-[13px] leading-relaxed text-canvas/85 dark:bg-surface-2 dark:text-ink-2">
       <code>{children}</code>
     </pre>
   );

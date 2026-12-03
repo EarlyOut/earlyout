@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CTA, PageHeader, Section } from "@/components/site/blocks";
+import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
 import { REPO } from "@/components/site/links";
 import { COPY } from "@/lib/copy";
 
@@ -25,7 +25,7 @@ const trust: [string, string, string][] = [
 
 function Rows({ label, rows }: { label: string; rows: [string, string, string][] }) {
   return (
-    <div className="overflow-x-auto border-y border-ink">
+    <div className="overflow-x-auto a-card">
       <table className="tbl min-w-[560px]" aria-label={label}>
         <tbody>
           {rows.map(([a, b, c]) => (
@@ -54,9 +54,9 @@ export default function Security() {
       <Section layout="split" title={C.trust.title}>
         <Rows label="Trust assumptions" rows={trust} />
       </Section>
-      <Section tint title={C.report.title} lede={C.report.lede}>
+      <CloseBand title={C.report.title} lede={C.report.lede}>
         <CTA href={`${REPO}/issues/new?title=Security%20report`}>{C.report.cta}</CTA>
-      </Section>
+      </CloseBand>
     </>
   );
 }

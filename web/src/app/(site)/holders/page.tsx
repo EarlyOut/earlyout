@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CTA, PageHeader, Section } from "@/components/site/blocks";
+import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
 import { Reveal } from "@/components/motion/Reveal";
 import { SaleFlow } from "@/components/diagrams/SaleFlow";
 import { TermLine, TermSheet } from "@/components/ui/TermSheet";
@@ -59,7 +59,7 @@ export default function Holders() {
       <Section tint layout="split" title={C.after.title}>
         <ol className="grid gap-6">
           {after.map((a, i) => (
-            <li key={a.title} className="grid grid-cols-[2.5rem_1fr] gap-4 border-t border-ink pt-4">
+            <li key={a.title} className="grid grid-cols-[2.5rem_1fr] gap-4 border-t border-hairline pt-4">
               <span className="t-label pt-1">0{i + 1}</span>
               <span>
                 <span className="block text-[17px] font-medium text-ink">{a.title}</span>
@@ -70,9 +70,9 @@ export default function Holders() {
         </ol>
       </Section>
 
-      <Section>
+      <CloseBand title={C.closing.title} lede={C.closing.lede}>
         <CTA href="/sell">{C.cta}</CTA>
-      </Section>
+      </CloseBand>
     </>
   );
 }

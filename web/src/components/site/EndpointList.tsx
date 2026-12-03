@@ -3,7 +3,7 @@ import { API_ENDPOINTS } from "@/lib/apiEndpoints";
 /// The read API as a flat table: method, path, purpose.
 export function EndpointList() {
   return (
-    <div className="overflow-x-auto border-y border-ink">
+    <div className="overflow-x-auto a-card">
       <table className="tbl min-w-[560px]" aria-label="API endpoints">
         <thead>
           <tr>

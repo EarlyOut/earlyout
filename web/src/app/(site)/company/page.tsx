@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CTA, PageHeader, Section } from "@/components/site/blocks";
+import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
 import { REPO, STUDIO } from "@/components/site/links";
 import { COPY } from "@/lib/copy";
 
@@ -18,7 +18,7 @@ export default function Company() {
         <p className="t-lede max-w-2xl text-ink-2">{C.mission.body}</p>
       </Section>
       <Section layout="split" title={C.team.title}>
-        <ul className="border-y border-ink">
+        <ul className="a-card">
           {C.team.members.map((m) => (
             <li key={m.name} className="flex items-baseline justify-between gap-4 border-b border-hairline py-4 last:border-b-0">
               <span className="font-serif text-[1.5rem] leading-tight text-ink">{m.name}</span>
@@ -27,15 +27,12 @@ export default function Company() {
           ))}
         </ul>
       </Section>
-      <Section tint title={C.open.title}>
-        <div className="flex flex-wrap gap-3">
-          <CTA href={REPO}>{C.open.github}</CTA>
-          <CTA href={STUDIO} variant="secondary">
-            {C.open.studio}
-          </CTA>
-        </div>
-        <p className="t-caption mt-6">{COPY.footer.affiliation}</p>
-      </Section>
+      <CloseBand title={C.open.title} note={COPY.footer.affiliation}>
+        <CTA href={REPO}>{C.open.github}</CTA>
+        <CTA href={STUDIO} variant="secondary">
+          {C.open.studio}
+        </CTA>
+      </CloseBand>
     </>
   );
 }

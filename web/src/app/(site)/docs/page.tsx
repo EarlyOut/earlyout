@@ -33,7 +33,7 @@ export default function Docs() {
       />
 
       <Section layout="bleed" title={C.contracts.title} lede={C.contracts.lede}>
-        <div className="overflow-x-auto border-y border-ink">
+        <div className="overflow-x-auto a-card">
           <table className="tbl min-w-[640px]" aria-label="Contracts">
             <thead>
               <tr>
@@ -97,7 +97,7 @@ export default function Docs() {
       </Section>
 
       <Section tint layout="split" title={C.proofs.title} lede={C.proofs.lede}>
-        <ul className="border-y border-ink">
+        <ul className="a-card">
           {proofs.map(([t, d, href]) => (
             <li key={t} className="border-b border-hairline last:border-b-0">
               <a href={href} target="_blank" rel="noreferrer" className="group flex items-start justify-between gap-4 py-4 hover:bg-surface">
