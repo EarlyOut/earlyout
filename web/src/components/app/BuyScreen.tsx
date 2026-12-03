@@ -96,7 +96,7 @@ export function BuyScreen() {
               <EmptyState art="claims" title={C.empty} />
             ) : (
               <>
-                <div className={cn(COLS, "t-label border-b border-ink pb-2")}>
+                <div className={cn(COLS, "t-label border-b border-hairline pb-2")}>
                   <span>Fund</span>
                   <span className="hidden text-right sm:block">Units</span>
                   <span className="text-right">Price</span>
@@ -164,7 +164,7 @@ export function BuyScreen() {
           {holdings.data && holdings.data.length === 0 && <p className="border-y border-hairline py-4 text-[14px] text-ink-2">{C.yoursEmpty}</p>}
           {holdings.data && holdings.data.length > 0 && (
             /* Phones: one entry per claim, with the Redeem button in reach. */
-            <ul className="border-y border-ink sm:hidden">
+            <ul className="a-card sm:hidden">
               {holdings.data.map((h) => {
                 const ready = h.collected || h.settleAt <= now;
                 return (
@@ -195,7 +195,7 @@ export function BuyScreen() {
             </ul>
           )}
           {holdings.data && holdings.data.length > 0 && (
-            <div className="relative hidden overflow-x-auto border-y border-ink sm:block">
+            <div className="relative hidden overflow-x-auto a-card sm:block">
               <table className="tbl min-w-[560px]" aria-label={C.yours}>
                 <thead>
                   <tr>

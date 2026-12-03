@@ -38,7 +38,7 @@ export function FundsTable({
 }) {
   const buyable = show === "daily" ? [] : funds.filter((f) => isScheduled(f.symbol));
   const daily = show === "buyable" ? [] : funds.filter((f) => !isScheduled(f.symbol));
-  const head = "t-label border-b border-ink pb-2";
+  const head = "t-label border-b border-hairline pb-2";
   return (
     <div className="grid gap-8">
       {buyable.length > 0 && (
@@ -83,7 +83,7 @@ export function FundsTable({
                     <span className="block text-[12px] text-muted">{bid ? `${fmtBps(bid.spreadBps)} discount` : ""}</span>
                   </span>
                   <span className="num text-right text-[14px] text-ink-2">{fmtDuration(f.settlementDelay)}</span>
-                  <span className={cn("hidden text-right font-mono text-[11px] uppercase tracking-[0.06em] sm:block", st.cls)}>{st.label}</span>
+                  <span className={cn("chip-status hidden justify-self-end sm:inline-flex", st.cls)}>{st.label}</span>
                 </button>
               );
             })}

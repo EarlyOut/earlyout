@@ -17,9 +17,9 @@ const C = COPY.app.sales;
 
 function Status({ s, now }: { s: SaleRow; now: number }) {
   return s.status === "paid" ? (
-    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-buy">{C.paid}</span>
+    <span className="chip-status text-buy">{C.paid}</span>
   ) : (
-    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-2" title={`Pays in ${timeUntil(s.settleAt, now)}`}>
+    <span className="chip-status text-ink-2" title={`Pays in ${timeUntil(s.settleAt, now)}`}>
       {C.waiting}
     </span>
   );
@@ -63,7 +63,7 @@ export default function SalesPage() {
             </div>
           </dl>
 
-          <ul className="border-y border-ink sm:hidden">
+          <ul className="a-card sm:hidden">
             {rows.map((s) => (
               <li key={s.txHash} className="border-b border-hairline py-3 last:border-b-0">
                 <div className="flex items-center justify-between gap-3">
@@ -84,7 +84,7 @@ export default function SalesPage() {
             ))}
           </ul>
 
-          <div className="relative hidden overflow-x-auto border-y border-ink sm:block">
+          <div className="relative hidden overflow-x-auto a-card sm:block">
             <table className="tbl min-w-[760px]" aria-label="Your sales">
               <thead>
                 <tr>

@@ -56,7 +56,7 @@ export default function PositionsPage() {
       {book.data && held.length === 0 && <EmptyState art="positions" title={C.empty} />}
 
       {held.length > 0 && (
-        <div className="overflow-x-auto border-y border-ink">
+        <div className="overflow-x-auto a-card">
           <table className="tbl min-w-[720px]" aria-label="Payouts the pool holds">
             <thead>
               <tr>

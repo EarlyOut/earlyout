@@ -90,7 +90,7 @@ export default function BookPage() {
             <section aria-label="Every open payout">
               <div className="t-label mb-3">Every open payout</div>
               {/* Phones: one entry per payout instead of a wide table. */}
-              <ul className="border-y border-ink sm:hidden">
+              <ul className="a-card sm:hidden">
                 {rows.map((c) => (
                   <li key={c.key} className="border-b border-hairline py-3 last:border-b-0">
                     <div className="flex items-center justify-between gap-3">
@@ -112,7 +112,7 @@ export default function BookPage() {
                   </li>
                 ))}
               </ul>
-              <div className="relative hidden overflow-x-auto border-y border-ink sm:block">
+              <div className="relative hidden overflow-x-auto a-card sm:block">
                 <table className="tbl min-w-[860px]" aria-label="Every open payout">
                   <thead>
                     <tr>

@@ -28,14 +28,14 @@ export function MarketStrip({ scope }: { scope: NavGroup }) {
   if (v && scope === "Liquidity") items.push(["share", "Share price", fmtUsdc(v.sharePrice, true)]);
 
   return (
-    <div aria-label="Live market data" role="group" className="flex min-w-0 items-center gap-6 overflow-x-auto whitespace-nowrap font-mono text-[11px] text-muted [scrollbar-width:none]">
-      <span className="inline-flex items-center gap-1.5 text-ink-2">
+    <div aria-label="Live market data" role="group" className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap text-[12.5px] text-muted [scrollbar-width:none]">
+      <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 font-medium text-canvas">
         <span className={`size-1.5 rounded-full ${failed ? "bg-halt" : "bg-buy"}`} aria-hidden />
-        LIVE
+        Live
       </span>
       {items.map(([k, label, val, cls]) => (
-        <span key={k} className="uppercase tracking-[0.04em]">
-          {label} <span className={`num ml-1 normal-case tracking-normal ${cls ?? "text-ink"}`}>{val}</span>
+        <span key={k} className="inline-flex h-8 items-center rounded-full border border-hairline bg-surface px-3">
+          {label} <span className={`num ml-1.5 font-medium ${cls ?? "text-ink"}`}>{val}</span>
         </span>
       ))}
     </div>

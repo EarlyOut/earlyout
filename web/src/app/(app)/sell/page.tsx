@@ -117,7 +117,7 @@ export default function SellPage() {
       <Sheet open={!!receipt} onClose={() => setReceipt(null)} title="Sold">
         {receipt && (
           <div className="grid gap-3">
-            <div className={`relative -mx-1 overflow-hidden rounded-[6px] px-4 py-5 ${GLASS_BG}`}>
+            <div className={`relative -mx-1 overflow-hidden rounded-[20px] px-4 py-5 ${GLASS_BG}`}>
               <GlassBackdrop wash="center" />
               <div className="relative">
               <div className="t-label !text-ink-2">{C.receipt.received}</div>

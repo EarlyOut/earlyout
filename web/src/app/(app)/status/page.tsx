@@ -58,14 +58,16 @@ export default function StatusPage() {
           </span>
         </td>
         <td className="num text-ink-2">{fmtDuration(f.maxAge)}</td>
-        <td className={`font-mono text-[11px] uppercase tracking-[0.06em] ${h.cls}`}>{h.label}</td>
+        <td>
+          <span className={`chip-status ${h.cls}`}>{h.label}</span>
+        </td>
       </tr>
     );
   };
 
   const table = (label: string, rows: Fund[]) => (
-    <div className="relative overflow-x-auto border-y border-ink">
-      <table className="tbl min-w-[560px]" aria-label={label}>
+    <div className="relative overflow-x-auto rounded-[22px] border border-hairline bg-surface px-2 shadow-[var(--shadow-card)]">
+      <table className="tbl w-full min-w-[560px]" aria-label={label}>
         <thead>
           <tr>
             <th>Fund</th>
@@ -103,7 +105,7 @@ export default function StatusPage() {
       ))}
       {impair.isError && <Notice tone="error">{errorMessage(impair.error)}</Notice>}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-8 ${op.enabled ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8">
           {sellable.length > 0 && (
             <section aria-label="Funds you can sell">

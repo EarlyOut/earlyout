@@ -44,16 +44,16 @@ export function AppTopBar() {
   }
 
   return (
-    <header className="sticky top-0 z-30 bg-canvas/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 bg-canvas/80 backdrop-blur-xl">
       <TestnetStrip />
-      <div className="flex h-14 items-center gap-3 border-b border-hairline px-4 sm:px-6">
+      <div className="flex h-16 items-center gap-3 border-b border-hairline/70 px-4 sm:px-6">
         <button
           ref={toggleRef}
           type="button"
           aria-label={open ? COPY.nav.closeMenu : COPY.nav.openMenu}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className="pressable grid size-8 shrink-0 place-items-center rounded-[6px] border border-hairline text-ink lg:hidden"
+          className="pressable grid size-10 shrink-0 place-items-center rounded-full border border-hairline bg-surface text-ink lg:hidden"
         >
           {open ? <X size={16} aria-hidden /> : <Menu size={16} aria-hidden />}
         </button>
@@ -83,7 +83,7 @@ export function AppTopBar() {
               role="dialog"
               aria-modal="true"
               aria-label="App sections menu"
-              className="fixed inset-y-0 left-0 z-50 w-[260px] max-w-[85vw] border-r border-hairline bg-canvas lg:hidden"
+              className="fixed inset-y-2 left-2 z-50 w-[272px] max-w-[85vw] overflow-hidden rounded-[24px] border border-hairline bg-surface shadow-[var(--shadow-float)] lg:hidden"
               initial={reduce ? false : { x: "-100%" }}
               animate={{ x: 0 }}
               exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { x: "-100%", transition: { duration: 0.2 } }}

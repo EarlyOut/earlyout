@@ -33,7 +33,7 @@ export function ApiScreen() {
 
         <section aria-label={C.fields}>
           <h2 className="t-label mb-3">{C.fields}</h2>
-          <dl className="border-y border-ink">
+          <dl className="a-card">
             {C.fieldNotes.map(([k, v]) => (
               <div key={k} className="grid gap-1 border-b border-hairline py-2.5 last:border-b-0 sm:grid-cols-[120px_minmax(0,1fr)] sm:gap-4">
                 <dt className="font-mono text-[13px] text-ink">{k}</dt>
@@ -53,7 +53,7 @@ export function ApiScreen() {
               <span className="block">&amp;amount={HERO_PROBE.toString()}</span>
             </div>
             {body ? (
-              <pre className="max-h-[360px] overflow-auto rounded-[4px] bg-sunk p-3 font-mono text-[12px] leading-relaxed text-ink-2">{body}</pre>
+              <pre className="max-h-[360px] overflow-auto rounded-2xl bg-sunk p-4 font-mono text-[12px] leading-relaxed text-ink-2">{body}</pre>
             ) : (
               <div className="grid h-40 place-items-center text-muted">
                 <Spinner />
@@ -63,7 +63,7 @@ export function ApiScreen() {
           <p className="t-caption mt-3">{C.exampleNote}</p>
         </section>
 
-        <section aria-label={C.accessTitle} className="border-y border-ink py-5">
+        <section aria-label={C.accessTitle} className="a-card py-5">
           <h2 className="t-headline">{C.accessTitle}</h2>
           <p className="mt-2 text-[14px] text-ink-2">{C.keysNote}</p>
           <a href={MAILTO} className={`${buttonClass("primary", "md")} mt-4`}>

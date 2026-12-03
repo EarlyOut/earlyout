@@ -73,7 +73,7 @@ export function OperatorDialog() {
             autoComplete="off"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            className="h-10 rounded-[6px] border border-line-strong bg-surface px-3 font-mono text-[14px]"
+            className="h-11 rounded-xl border border-line-strong bg-surface px-4 font-mono text-[14px]"
           />
         </label>
         <div className="flex items-center justify-between gap-3">

@@ -9,7 +9,7 @@ import { Button } from "./ui/primitives";
 import { useCircle } from "@/hooks/useEarlyout";
 import { circleAvailable, signInWithCircle, signOutOfCircle } from "@/lib/circle/wallet";
 
-export function ConnectButton() {
+export function ConnectButton({ menuAlign = "right" }: { menuAlign?: "left" | "right" } = {}) {
   const { address, isConnected, chainId } = useAccount();
   const { connect, connectors, isPending } = useConnect();
   const { disconnect } = useDisconnect();
@@ -18,7 +18,7 @@ export function ConnectButton() {
   const circle = useCircle();
 
   if (MODE === "mock") {
-    return <span className="num inline-flex h-8 items-center rounded-[6px] border border-line-strong bg-surface px-3 text-xs text-muted">0x0000…d3b0</span>;
+    return <span className="num inline-flex h-10 items-center rounded-full border border-line-strong bg-surface px-3 text-xs text-muted">0x0000…d3b0</span>;
   }
   if (circle.status === "ready") {
     return (
@@ -51,7 +51,7 @@ export function ConnectButton() {
         {open && (
           <>
             <button type="button" aria-label="Close wallet list" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
-            <div role="menu" aria-label="Choose a wallet" className="absolute right-0 top-[calc(100%+6px)] z-50 w-64 overflow-hidden rounded-[6px] border border-hairline bg-surface shadow-[var(--shadow-float)]">
+            <div role="menu" aria-label="Choose a wallet" className={`absolute ${menuAlign === "left" ? "left-0" : "right-0"} top-[calc(100%+6px)] z-50 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[20px] border border-hairline bg-surface p-1.5 shadow-[var(--shadow-float)]`}>
               <div className="t-label px-3 pb-1 pt-3">Choose a wallet</div>
               {choices.map((c) => (
                 <button
@@ -62,13 +62,13 @@ export function ConnectButton() {
                     setOpen(false);
                     connect({ connector: c });
                   }}
-                  className="flex h-11 w-full items-center gap-3 px-3 text-left hover:bg-sunk"
+                  className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-sunk"
                 >
                   {c.icon ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.icon} alt="" className="size-6 rounded-[4px]" />
+                    <img src={c.icon} alt="" className="size-7 rounded-lg" />
                   ) : (
-                    <span className="grid size-6 place-items-center rounded-[4px] bg-sunk font-mono text-[11px]">{c.name.slice(0, 1)}</span>
+                    <span className="grid size-7 place-items-center rounded-lg bg-sunk font-mono text-[11px]">{c.name.slice(0, 1)}</span>
                   )}
                   <span className="flex-1 text-[14px]">{c.name}</span>
                 </button>
@@ -81,9 +81,9 @@ export function ConnectButton() {
                     setOpen(false);
                     void signInWithCircle().catch(() => undefined);
                   }}
-                  className="flex h-auto w-full items-center gap-3 border-t border-hairline px-3 py-2.5 text-left hover:bg-sunk"
+                  className="mt-1 flex h-auto w-full items-center gap-3 rounded-xl border-t border-hairline px-3 py-2.5 text-left hover:bg-sunk"
                 >
-                  <span className="grid size-6 place-items-center rounded-[4px] bg-sunk font-mono text-[11px]">C</span>
+                  <span className="grid size-7 place-items-center rounded-lg bg-sunk font-mono text-[11px]">C</span>
                   <span className="flex-1">
                     <span className="block text-[14px]">Circle wallet</span>
                     <span className="block text-[12px] text-muted">No extension. Set a PIN, gas is covered.</span>
