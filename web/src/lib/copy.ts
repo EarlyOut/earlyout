@@ -276,6 +276,7 @@ export const COPY = {
         { name: "Shreyas Thakur", role: "Co-founder" },
         { name: "Carol Franco De la Quintana", role: "Co-founder" },
       ],
+      linkedin: "Follow Earlyout on LinkedIn",
     },
     open: { title: "Everything is in the open.", github: "GitHub", studio: "Arc Studio project" },
   },

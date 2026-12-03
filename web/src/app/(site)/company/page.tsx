@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { ArrowUpRight } from "lucide-react";
 import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
-import { REPO, STUDIO } from "@/components/site/links";
+import { LINKEDIN, REPO, STUDIO } from "@/components/site/links";
 import { COPY } from "@/lib/copy";
 
 const C = COPY.company;
@@ -26,6 +27,14 @@ export default function Company() {
             </li>
           ))}
         </ul>
+        <a
+          href={LINKEDIN}
+          target="_blank"
+          rel="noreferrer"
+          className="link-underline mt-5 inline-flex items-center gap-1 text-[15px] font-medium text-brand"
+        >
+          {C.team.linkedin} <ArrowUpRight size={15} aria-hidden />
+        </a>
       </Section>
       <CloseBand title={C.open.title} note={COPY.footer.affiliation}>
         <CTA href={REPO}>{C.open.github}</CTA>
