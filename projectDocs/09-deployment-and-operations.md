@@ -85,10 +85,9 @@ cast call $VAULT "sleeveValue()(uint256)" --rpc-url https://rpc.testnet.arc.io
 
 Sales and withdrawals pull from the sleeve on their own when idle USDC is short, so the buffer is about gas, not safety.
 
-### CCTP
+### Arc only
 
-- The payout router must be allowlisted on ClaimToken and on every FundToken. A newly listed fund needs `setAllowlisted(router, true)` on its token.
-- Fee quotes and delivery status come from Circle's sandbox attestation API (`iris-api-sandbox.circle.com`); `/api/cctp/fee` and `/api/cctp/status` proxy them. A transfer stuck in `pending` for more than 30 minutes: check the message at `/v2/messages/26?transactionHash=<tx>`.
+Every user action happens on Arc testnet. The earlier CCTP payout router (`0x9F6185C5291377d2D5e71bae604daF19068ec3b7`) is retired: it is off the ClaimToken and FundToken allowlists, so it can no longer sell, and the app no longer calls it.
 
 ### Circle Wallets
 

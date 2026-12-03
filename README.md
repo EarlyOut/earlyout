@@ -164,7 +164,7 @@ Circle tools used: USDC on Arc, Circle Wallets (the developer-controlled deploye
 - **One currency end to end.** USDC is Arc's gas token, so the seller, the liquidity providers and the issuer only ever hold and spend USDC. A seller who has never held a native gas token can exit a fund position and pay the transaction fee from the same balance. On other chains every leg would need ETH or another token for gas, and the price shown would not be the cost paid.
 - **Settlement users can rely on.** Arc has deterministic finality: once the sale transaction is in a block, the USDC payout is final. "USDC reaches you in the same transaction" is a promise we can make on screen, not "after enough confirmations".
 - **Money that behaves like money.** Native USDC with Circle's issuance and redemption means the vault's asset is the same dollar an institution already uses, not a bridged copy. For a product sold to fund distributors, that removes a whole class of risk from the conversation.
-- **Circle's stack around it.** Arc Studio took our contracts from review to deployment, and the deployer was a Circle developer-controlled wallet that handed ownership to us. Circle Gateway and CCTP are the path for sellers whose USDC lives on another chain.
+- **Circle's stack around it.** Arc Studio took our contracts from review to deployment, and the deployer was a Circle developer-controlled wallet that handed ownership to us.
 - **An institutional venue for a regulated asset.** Tokenized private credit only moves between approved wallets. A chain built for stablecoin finance, with a known validator set, is where distributors and issuers can plausibly run this.
 
 ### Arc submission checklist
@@ -333,20 +333,17 @@ It runs `select().from(earlyout.claims).where(eq("status","open")).ownedBy(write
 
 ---
 
-## Circle: USDC, CCTP, USYC and Wallets
+## Circle: USDC, USYC and Wallets
 
-Earlyout settles in USDC on Arc and uses four more Circle products. Each is live on Arc testnet.
+Earlyout runs on Arc only: every sale, deposit, withdrawal and settlement happens on Arc, in USDC. It uses three more Circle products, each live on Arc testnet.
 
 | Product | What it does in Earlyout | Code |
 |---|---|---|
 | USDC | The vault's asset, every sale and every settlement, and gas on Arc | `contracts/src/Vault.sol` |
-| CCTP V2 with the Forwarding Service | A seller can get paid on Base or Ethereum in one transaction (`PayoutRouter.sellAndBridge`); an LP can bring USDC from Base or Ethereum to Arc and deposit it. Circle mints on the destination, so nobody needs gas there | `contracts/src/PayoutRouter.sol`, `web/src/lib/cctp.ts`, `web/src/lib/source/bridgeIn.ts`, `web/src/app/api/cctp/` |
 | USYC | Idle vault USDC earns Treasury yield. `UsycSleeve` is the one address that touches the Teller; the vault counts its value in `totalAssets()` and pulls cash back when a sale or withdrawal needs it | `contracts/src/UsycSleeve.sol`, `Vault.setSleeve`, `sweepToSleeve`, `pullFromSleeve` |
 | Wallets (user-controlled) and Gas Station | Sign in with a Circle wallet: no extension, a PIN in Circle's frame, a smart account on Arc whose gas Circle sponsors. Every app action routes through Circle challenges | `web/src/server/circle.ts`, `web/src/lib/circle/wallet.ts`, `web/src/app/api/circle/` |
 
 Proof on Arc testnet:
-- CCTP payout from Arc to Base Sepolia through the router: [`0x2f43…7f61`](https://explorer.testnet.arc.io/tx/0x2f433eadcca00e3cb381c3a436c8f830498abc4a403f11edfa65a20cc1247f61), minted on Base without Base gas.
-- CCTP from Base Sepolia to Arc for an LP: burn [`0x3846…4edc`](https://sepolia.basescan.org/tx/0x384618ff9f47d550e67677450155fd101418a5df4f6c2f0f32b93462daf94edc), forwarded mint on Arc [`0x6c13…b692`](https://explorer.testnet.arc.io/tx/0x6c13dbbbaa5bb8b87ec9bf6874ccf7b67fa589ffeb9cad6668f8e5a06674b692) (4.979226 USDC after the 0.020774 fee), then a vault deposit [`0xcd7f…9ef6`](https://explorer.testnet.arc.io/tx/0xcd7ff0b1b63e869357563b01dfe1fdcfe9a539d152b8e91ecc561411882e9ef6).
 - A sale from a Circle user-controlled wallet (smart account, PIN approval): [`0x3e0e…906a`](https://explorer.testnet.arc.io/tx/0x3e0e4bc4f0bc4e0a290bfd2f65fea60ea7eb967cb21f192887ee45379a99906a). Gas paid by Circle Gas Station's paymaster `0x03df76c8c30a88f424cf3cbbc36a1ca02763103b`; the wallet paid none.
 - USYC sleeve deployed and wired to the vault; subscribing waits for Circle to allowlist the sleeve.
 
@@ -359,7 +356,6 @@ Proof on Arc testnet:
 | IssuerStub | [`0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe`](https://explorer.testnet.arc.io/address/0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe) | Stand-in issuer: queues redemptions, pays NAV after the delay |
 | ClaimToken | [`0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090`](https://explorer.testnet.arc.io/address/0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090) | ERC-1155 claims, allowlisted transfers |
 | ClaimWrapper | [`0xfc7E6ECF94e88E050c73733aC3cf03f831115952`](https://explorer.testnet.arc.io/address/0xfc7E6ECF94e88E050c73733aC3cf03f831115952) | deposit, depositAndSell, collect, redeem |
-| PayoutRouter | [`0x9F6185C5291377d2D5e71bae604daF19068ec3b7`](https://explorer.testnet.arc.io/address/0x9F6185C5291377d2D5e71bae604daF19068ec3b7) | sellAndBridge: sell, then pay out on Base or Ethereum through Circle CCTP |
 | UsycSleeve | [`0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277`](https://explorer.testnet.arc.io/address/0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277) | Idle vault USDC held as USYC through Circle's Teller |
 | Vault | [`0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0`](https://explorer.testnet.arc.io/address/0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0) | quote, quoteFund, sell, buy, settle, markImpaired |
 | ACRED (stand-in) | [`0xCd5DE841b0f781A866cA6E978A19d6d5431683E2`](https://explorer.testnet.arc.io/address/0xCd5DE841b0f781A866cA6E978A19d6d5431683E2) | 90-day payout, 1-day window |

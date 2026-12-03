@@ -308,10 +308,6 @@ Read from Arc testnet with `cast call` on 13 November 2026.
 
 Per-fund terms are in [04-pricing.md](04-pricing.md#parameters-per-fund).
 
-## PayoutRouter
-
-`0x9F6185C5291377d2D5e71bae604daF19068ec3b7`. Sells a pending redemption and pays the seller on another chain in one transaction. `sellAndBridge(fund, amount, minPayout, destinationDomain, recipient, maxFee)`: checks the seller is on the ClaimToken allowlist (the router itself is allowlisted, so it checks for the seller), pulls the fund tokens, calls `ClaimWrapper.depositAndSell` (the USDC payout lands in the router), then calls Circle's TokenMessengerV2 `depositForBurnWithHook` with the Forwarding Service hook (`cctp-forward`, v0) and finality 1000. Circle mints `payout - maxFee` to `recipient` on the destination. Reverts `NotAllowlisted`, `ZeroRecipient`, `FeeTooHigh` (payout not above the fee). Emits `PaidOut`. Holds nothing between transactions. Domains: Arc 26, Base 6, Ethereum 0.
-
 ## UsycSleeve
 
 `0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277`. Holds the vault's idle USDC as USYC through Circle's Teller (`0x9fdF14c5B14173D74C08Af27AebFf39240dC105A` on Arc testnet). It is the only address that touches the Teller, so it is the one address Circle allowlists, and it stays when the vault is redeployed (`setVault`, owner). Only the vault can `subscribe(amount)` or `withdrawUsdc(amount)` (redeems at least `amount`, or everything if worth less, and sends USDC to the vault). `value()` is USYC held at the Teller's `previewRedeem`.
