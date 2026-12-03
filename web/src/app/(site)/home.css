@@ -1,5 +1,5 @@
 /* Hallmark · shape: Feature Stack (draw b4e856) · genre: modern-minimal · theme: custom, direction A "Stripe / Mercury" chosen by the owner from four localhost mockups · redesign: full · job: sign up, get a quote in the hero and the close
- * hero: Stage, the live quote floating in layered cards over a soft colour field · nav: the shared frosted bar · footer: the shared columns · imagery: the live quote built from the app's own hooks, two screenshots of the restyled app · signature: the live quote card, what you receive today, floating over the field
+ * hero: Stage, one live quote card over a soft halo · nav: the shared frosted bar · footer: the shared columns · imagery: the live quote and small live panels built from the app's own hooks · signature: the live quote card, what you receive today, with the vault and the book underneath
  * axes: light/sans/cool · posture: committed · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V5 · weakest: R, step cards share one recipe; each opens on a small live panel (quote, receipt, book) so the row reads as one flow */
 /* Hallmark · waive 48 · home tokens extend the global @theme block in globals.css; the colour field and the glass reuse those tokens through color-mix */
@@ -67,9 +67,6 @@
 .home .hero__line { font-size: 1.25rem; line-height: 1.55; color: var(--color-ink-2); max-width: 30ch; }
 .home .hero__cta { display: flex; flex-wrap: wrap; gap: 12px; }
 
-.home .stack { position: relative; min-height: 680px; }
-.home .float { position: absolute; border-radius: 20px; background: var(--color-surface); box-shadow: var(--shadow-float); }
-.home .quote { left: 8%; top: 96px; width: min(420px, 90%); padding: 26px; z-index: 2; }
 .home .quote__head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--color-muted); }
 .home .quote__big { margin-top: 18px; font-size: clamp(2.75rem, 2vw + 2rem, 3.5rem); font-weight: 600; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; }
 .home .quote__sub { margin-top: 8px; font-size: 14px; color: var(--color-muted); }
@@ -82,13 +79,6 @@
 .home .quote__go { display: grid; place-items: center; height: 48px; margin-top: 18px; border-radius: 12px; background: var(--color-ink); color: var(--color-canvas); font-size: 15px; font-weight: 600; text-decoration: none; transition: transform 160ms var(--ease-out); }
 .home .quote__go:hover { transform: translateY(-1px); }
 .home .quote__go:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
-.home .vault { right: 0; top: 0; width: 236px; padding: 18px 20px; z-index: 1; }
-.home .vault small, .home .toast small { display: block; font-size: 12px; color: var(--color-muted); }
-.home .vault strong { display: block; margin-top: 4px; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
-.home .vault__line { height: 44px; margin-top: 12px; background: linear-gradient(180deg, color-mix(in oklch, var(--color-buy) 30%, transparent), transparent); clip-path: polygon(0 80%, 15% 72%, 30% 74%, 45% 56%, 60% 52%, 75% 36%, 90% 30%, 100% 18%, 100% 100%, 0 100%); }
-.home .toast { left: -6%; top: 0; width: 290px; padding: 14px 18px; display: flex; gap: 14px; align-items: center; z-index: 3; }
-.home .toast__dot { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--color-buy-soft); color: var(--color-buy); }
-.home .toast p { font-size: 14px; font-weight: 500; }
 .home .wait { display: grid; place-items: center; min-height: 420px; font-size: 14px; color: var(--color-muted); }
 
 /* Built on */
@@ -187,9 +177,7 @@
   .home .hero__grid, .home .head--split, .home .problem, .home .discount { grid-template-columns: minmax(0, 1fr); }
   .home .hero__grid { min-height: 0; gap: 40px; }
   .home .problem { gap: 32px; }
-  .home .stack { min-height: 0; display: grid; gap: 16px; }
-  .home .float { position: relative; inset: auto; width: 100%; }
-  .home .vault, .home .toast { display: none; }
+  .home .stack { min-height: 0; padding: 0; display: grid; gap: 16px; }
   .home .steps, .home .answers, .home .ways { grid-template-columns: minmax(0, 1fr); }
   .home .step { min-height: 0; }
   .home .step__n { margin-bottom: 16px; }
@@ -227,3 +215,20 @@
 .home .quote__rows dt { display: inline-flex; align-items: center; gap: 8px; }
 .home .quote__rows .swatch { width: 8px; height: 8px; border-radius: 3px; }
 .home .quote__rows .total dt, .home .quote__rows .total dd { font-weight: 600; color: var(--color-ink); }
+
+/* Hero card: one quote, its terms, the action, and three facts underneath. */
+.home .stack { position: relative; display: grid; justify-items: end; }
+.home .halo { position: absolute; inset: 6% -4% -6% 10%; z-index: 0; border-radius: 40px; background: linear-gradient(135deg, color-mix(in oklch, var(--color-brand) 35%, transparent), color-mix(in oklch, var(--color-brand-2) 30%, transparent) 55%, color-mix(in oklch, var(--color-viz-4) 35%, transparent)); filter: blur(48px); opacity: 0.55; }
+.home .quote { position: relative; z-index: 1; width: min(452px, 100%); padding: 26px 26px 0; overflow: hidden; border-radius: 26px; background: var(--color-surface); box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-ink) 6%, transparent), 0 2px 4px rgba(20, 26, 46, 0.04), 0 32px 64px -28px rgba(30, 40, 90, 0.38); }
+.home .quote__fund { display: inline-flex; align-items: center; gap: 12px; }
+.home .quote__fund b { display: block; font-size: 15px; font-weight: 600; color: var(--color-ink); }
+.home .quote__fund small { display: block; font-size: 13px; color: var(--color-muted); }
+.home .quote__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 24px -26px 0; border-top: 1px solid var(--color-hairline); background: var(--color-surface-2); }
+.home .quote__facts div { min-width: 0; padding: 14px 16px 16px; }
+.home .quote__facts div + div { border-left: 1px solid var(--color-hairline); }
+.home .quote__facts dt { font-size: 12.5px; color: var(--color-muted); }
+.home .quote__facts dd { display: flex; align-items: center; gap: 5px; margin: 3px 0 0; font-size: 14.5px; font-weight: 600; color: var(--color-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home .quote__facts svg { color: var(--color-buy); }
+@media (max-width: 60rem) { .home .stack { justify-items: stretch; } .home .quote { width: 100%; } .home .halo { inset: 10% 0 -4%; } }
+@media (max-width: 30rem) { .home .quote__facts div { padding: 12px 10px 14px; } .home .quote__facts dd { font-size: 13.5px; } .home .quote__facts svg { display: none; } }
+@media (max-width: 22.5rem) { .home .quote__facts dd { white-space: normal; } }

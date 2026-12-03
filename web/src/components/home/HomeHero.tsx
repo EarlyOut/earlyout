@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { blockedHint } from "../QuoteCard";
+import { FundMark } from "../brand/FundMark";
 import { buttonClass } from "../ui/buttonClass";
 import { VerdictStamp } from "../ui/VerdictStamp";
 import { useBook } from "@/hooks/useBook";
@@ -42,9 +43,8 @@ export function HomeHero() {
           </div>
         </div>
         <div className="stack" role="region" aria-label="Live quote" aria-live="polite">
-          <VaultCard />
+          <div className="halo" aria-hidden />
           <QuoteCard />
-          <BookCard />
         </div>
       </div>
     </section>
@@ -58,7 +58,7 @@ function QuoteCard() {
   const probe = useQuote(fund?.address, fund ? HERO_PROBE : null).data;
   if (!probe) {
     return (
-      <div className="float quote">
+      <div className="quote">
         <div className="wait">Reading the live price…</div>
       </div>
     );
@@ -70,9 +70,15 @@ function QuoteCard() {
   const skip = daysSkipped(q.settleAt, now);
   const yearly = annualisedBps(total, q.settleAt - now);
   return (
-    <div className="float quote">
+    <div className="quote">
       <div className="quote__head">
-        <span>ACRED, 1 unit, pays {fmtDay(q.settleAt)}</span>
+        <span className="quote__fund">
+          <FundMark symbol="ACRED" size={40} />
+          <span>
+            <b>ACRED, 1 unit</b>
+            <small>Pays {fmtDay(q.settleAt)}</small>
+          </span>
+        </span>
         <VerdictStamp verdict={q.verdict} reason={q.reason} animate={false} />
       </div>
       {buy ? (
@@ -116,33 +122,33 @@ function QuoteCard() {
       <Link href="/sell" className="quote__go">
         {buy ? `Sell for ${fmtUsdc(q.payout)}` : "Open the sell screen"}
       </Link>
+      <Facts />
     </div>
   );
 }
 
-function VaultCard() {
+/// The card's footer: the vault's live size, the public book's open claims,
+/// and how a sale settles.
+function Facts() {
   const vault = useVault().data;
-  return (
-    <div className="float vault">
-      <small>Vault, total assets</small>
-      <strong>{vault ? fmtUsdc(vault.totalAssets) : "…"}</strong>
-      <div className="vault__line" aria-hidden />
-    </div>
-  );
-}
-
-function BookCard() {
   const book = useBook().data;
   const open = (book?.claims ?? []).filter((c) => c.status === "open").length;
   return (
-    <div className="float toast">
-      <span className="toast__dot" aria-hidden>
-        <Check size={18} />
-      </span>
+    <dl className="quote__facts">
       <div>
-        <p>Every sale settles in one transaction</p>
-        <small>{book ? `${open} open ${open === 1 ? "claim" : "claims"} on the public book` : "Reading the public book…"}</small>
+        <dt>Vault</dt>
+        <dd>{vault ? fmtUsdc(vault.totalAssets) : "…"}</dd>
       </div>
-    </div>
+      <div>
+        <dt>Open claims</dt>
+        <dd>{book ? open : "…"}</dd>
+      </div>
+      <div>
+        <dt>Settles in</dt>
+        <dd>
+          <Check size={14} aria-hidden /> 1 transaction
+        </dd>
+      </div>
+    </dl>
   );
 }
