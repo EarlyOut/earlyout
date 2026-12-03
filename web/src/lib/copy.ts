@@ -60,8 +60,9 @@ export const COPY = {
       kicker: "Liquidity for scheduled-redemption funds",
       title: "Your redemption,",
       titleItalic: "paid today.",
-      lede:
-        "Your fund pays you back next quarter. Earlyout pays you now, in USDC. You see exactly what you get and why before you confirm.",
+      lede: "Your fund pays next quarter. Earlyout pays you now, in USDC, at a price you can check.",
+      pill: "Settling on Arc in USDC",
+      builtOn: "Built on",
       doorsLabel: "I am",
       doors: {
         holder: { label: "I hold a fund", cta: "Get a quote", href: "/sell" },
@@ -93,13 +94,20 @@ export const COPY = {
       kicker: "How a sale works",
       title: "You sign once. USDC arrives in the same transaction.",
       lede: "You hand Earlyout your place in the fund's payout line. Earlyout pays you now and waits for the fund instead of you.",
+      steps: [
+        { title: "See the price", body: "The fund's own price, minus four parts you can read before you sign." },
+        { title: "Sign once", body: "USDC arrives in the same transaction. No waiting, no second step." },
+        { title: "The vault waits", body: "On payout day the fund pays the vault, and liquidity providers earn the discount." },
+      ],
     },
     pricing: {
       kicker: "Pricing",
       title: "One clear discount. No haggling.",
-      lede: "The price is the fund's own price, minus a discount made of four parts. The longer you would have waited, the bigger the discount.",
+      lede: "The fund's own price, minus four parts. The longer the wait, the bigger the discount.",
       exampleTitle: "Selling ACRED 90 days before it pays",
       exampleNote: "You keep about 94% of the fund price. Move the slider: a short wait costs very little.",
+      keep: "You keep of the fund price",
+      daysLabel: "Days until the fund pays",
       sliderLabel: "Days to payout",
     },
     funds: {
@@ -116,6 +124,11 @@ export const COPY = {
       kicker: "Controls",
       title: "Every price comes with a clear yes or no.",
       lede: "BUY means you can sell now. REFUSE means not this amount, and tells you why. HALT means selling is paused to keep everyone safe.",
+      rows: [
+        { verdict: "BUY", body: "You can sell now.", note: "Fresh price, healthy fund, room in the pool." },
+        { verdict: "REFUSE", body: "Not this amount, and the reason is written out.", note: "Fund limit reached, pool short of cash, or payout already due." },
+        { verdict: "HALT", body: "Selling is paused for everyone.", note: "Price out of date, fund reports a problem, or fund marked down." },
+      ],
     },
     oracle: {
       kicker: "Where the price comes from",
@@ -165,6 +178,7 @@ export const COPY = {
       payout: { title: "On payout day", body: "The fund pays Earlyout. Your sale shows as paid in My sales." },
     },
     cta: "Get a quote",
+    closing: { title: "See what your payout is worth today.", lede: "Pick your fund and an amount. Nothing is sent until you confirm." },
   },
 
   liquidity: {
@@ -193,6 +207,7 @@ export const COPY = {
     },
     live: { title: "The pool right now." },
     cta: "Open the vault",
+    closing: { title: "Put your USDC to work.", lede: "Add USDC to the pool, earn from every early exit, take it out when you like." },
   },
 
   platforms: {
