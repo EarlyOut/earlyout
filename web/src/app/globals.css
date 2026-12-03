@@ -4,89 +4,89 @@
    override the system setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Ledger green: warm paper, ink, one forest green. It should read like a fund
-   document, not a crypto app. Green means the accent and BUY; primary buttons
-   are ink so an action is never mistaken for a verdict. */
+/* Earlyout: a cool white canvas, deep navy ink, one indigo-blue brand, soft
+   rounded surfaces with depth. Primary actions are ink pills; green stays for
+   the BUY verdict so an action is never mistaken for an answer. */
 
 @theme {
-  --font-serif: var(--font-instrument-serif), "Iowan Old Style", "Times New Roman", serif;
-  --font-sans: var(--font-geist), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-serif: var(--font-inter-tight), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--font-inter-tight), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --color-canvas: #eef7fd;
-  --color-surface: #fbfdff;
-  --color-surface-2: #e3f1fb;
-  --color-sunk: #d9ecf9;
-  --color-ink: #0b1b2b;
-  --color-ink-2: #2a4459;
-  --color-muted: #557089;
-  --color-faint: #8ea8bd;
-  --color-hairline: #cfe3f2;
-  --color-line-strong: #b8d4ea;
-  --color-brand: #0b6fc0;
-  --color-brand-2: #3d6f96;
-  --color-neg: #8b3a1e;
+  --color-canvas: #fcfcfe;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f5fa;
+  --color-sunk: #eceef6;
+  --color-ink: #141a2e;
+  --color-ink-2: #3c4560;
+  --color-muted: #5f6880;
+  --color-faint: #9aa1b5;
+  --color-hairline: #e6e8f0;
+  --color-line-strong: #d3d7e3;
+  --color-brand: #3a5ce0;
+  --color-brand-2: #26a6c9;
+  --color-neg: #a23b2a;
   /* Legacy names kept while screens migrate: accent is ink, the action colour. */
-  --color-accent: #0b1b2b;
-  --color-accent-ink: #eef7fd;
-  --color-accent-soft: #d9ecf9;
+  --color-accent: #141a2e;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #eceef6;
 
-  --color-buy: #2f6b3f;
+  --color-buy: #1f7a4d;
   --color-refuse: #9a6a14;
-  --color-halt: #9b2c1f;
-  --color-buy-soft: #e5eee2;
-  --color-refuse-soft: #f4ead3;
-  --color-halt-soft: #f4e1dc;
-  --color-dot-buy: #2f6b3f;
+  --color-halt: #b0322a;
+  --color-buy-soft: #e3f3ea;
+  --color-refuse-soft: #f8efd9;
+  --color-halt-soft: #f8e4e1;
+  --color-dot-buy: #1f9a5d;
 
   /* Spread terms, fixed order: 1 base, 2 vault usage, 3 time to payout,
-     4 issuer credit. Credit is plum, never red: it is a premium the vault earns. */
-  --color-viz-1: #3aa3e6;
-  --color-viz-2: #f2b544;
-  --color-viz-3: #f07a4a;
-  --color-viz-4: #8b6fd6;
-  --color-viz-track: #dcebf6;
+     4 issuer credit. Credit is amber, never red: it is a premium the vault earns. */
+  --color-viz-1: #3a5ce0;
+  --color-viz-2: #26a6c9;
+  --color-viz-3: #8ea2f0;
+  --color-viz-4: #f0b24a;
+  --color-viz-track: #eceef6;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --radius-card: 4px;
-  --radius-control: 6px;
-  --radius-sheet: 8px;
-  --shadow-card: 0 0 0 1px var(--color-hairline);
-  --shadow-float: 0 0 0 1px var(--color-hairline), 0 30px 60px -30px rgba(40, 30, 10, 0.35);
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-sheet: 20px;
+  --shadow-card: 0 0 0 1px var(--color-hairline), 0 1px 2px rgba(20, 26, 46, 0.04);
+  --shadow-float: 0 0 0 1px rgba(20, 26, 46, 0.06), 0 12px 24px -12px rgba(30, 40, 80, 0.18), 0 32px 64px -24px rgba(30, 40, 80, 0.24);
 }
 
 .dark {
   color-scheme: dark;
-  --color-canvas: #08121c;
-  --color-surface: #0e1b28;
-  --color-surface-2: #122233;
-  --color-sunk: #17293c;
-  --color-ink: #eaf5fd;
-  --color-ink-2: #c0d7ea;
-  --color-muted: #85a2ba;
-  --color-faint: #587288;
-  --color-hairline: #1b2d40;
-  --color-line-strong: #26405a;
-  --color-brand: #5cc0ff;
-  --color-brand-2: #93b6d3;
-  --color-neg: #e08a68;
-  --color-accent: #eaf5fd;
-  --color-accent-ink: #08121c;
-  --color-accent-soft: #17293c;
-  --color-buy: #86c294;
-  --color-refuse: #e0b45a;
-  --color-halt: #ec7b69;
-  --color-buy-soft: #1c2a1f;
+  --color-canvas: #0c1220;
+  --color-surface: #121a2c;
+  --color-surface-2: #172036;
+  --color-sunk: #1c2640;
+  --color-ink: #f2f4fa;
+  --color-ink-2: #c4cade;
+  --color-muted: #939bb4;
+  --color-faint: #616a85;
+  --color-hairline: #222c45;
+  --color-line-strong: #2f3a58;
+  --color-brand: #7d95ff;
+  --color-brand-2: #5fcbe6;
+  --color-neg: #f08f78;
+  --color-accent: #f2f4fa;
+  --color-accent-ink: #0c1220;
+  --color-accent-soft: #1c2640;
+  --color-buy: #5fd294;
+  --color-refuse: #e8bd62;
+  --color-halt: #f08a78;
+  --color-buy-soft: #13281e;
   --color-refuse-soft: #2c2414;
   --color-halt-soft: #2f1814;
-  --color-dot-buy: #86c294;
-  --color-viz-1: #5cbcf5;
-  --color-viz-2: #f7c766;
-  --color-viz-3: #f69570;
-  --color-viz-4: #a88ff0;
-  --color-viz-track: #17293c;
+  --color-dot-buy: #5fd294;
+  --color-viz-1: #7d95ff;
+  --color-viz-2: #5fcbe6;
+  --color-viz-3: #a9b8ff;
+  --color-viz-4: #f3c26a;
+  --color-viz-track: #1c2640;
   --shadow-card: 0 0 0 1px var(--color-hairline);
-  --shadow-float: 0 0 0 1px var(--color-line-strong), 0 24px 48px -24px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 0 0 1px var(--color-line-strong), 0 32px 64px -24px rgba(0, 0, 0, 0.7);
 }
 
 html {
@@ -112,27 +112,27 @@ body {
 /* ---------- Type ---------- */
 
 .t-hero {
-  font-family: var(--font-serif);
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-weight: 600;
   font-size: clamp(2.75rem, min(6.4vw, 11svh), 5rem);
   line-height: 0.98;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.045em;
   color: var(--color-ink);
 }
 .t-page {
-  font-family: var(--font-serif);
-  font-weight: 400;
+  font-family: var(--font-sans);
+  font-weight: 600;
   font-size: clamp(2.125rem, 4.2vw, 3.25rem);
   line-height: 1.02;
-  letter-spacing: -0.018em;
+  letter-spacing: -0.04em;
   color: var(--color-ink);
 }
 .t-title {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  font-size: 1.625rem;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 .t-headline {
   font-size: 1rem;
@@ -150,21 +150,19 @@ body {
   line-height: 1.2rem;
   color: var(--color-muted);
 }
-/* Mono label: table heads, kickers, sheet headers. */
+/* Label: table heads, sheet headers. Sentence case, a step smaller. */
 .t-label {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
   font-weight: 500;
-  line-height: 1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  line-height: 1.1rem;
   color: var(--color-muted);
 }
 /* Large money figure. */
 .t-figure {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums lining-nums;
 }
 .t-mono {
@@ -272,11 +270,9 @@ input::-webkit-inner-spin-button {
   font-variant-numeric: tabular-nums;
 }
 .tbl th {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-muted);
   text-align: left;
   padding: 0.625rem 1rem;
@@ -315,5 +311,60 @@ input::-webkit-inner-spin-button {
 }
 
 /* What the hero glass sits on before WebGL paints. */
-:root { --color-glass-bg: #86c8f4; }
-.dark { --color-glass-bg: #071a2c; }
+:root { --color-glass-bg: var(--color-canvas); }
+.dark { --color-glass-bg: var(--color-canvas); }
+
+/* ---------- A: the soft colour field and the label pill ---------- */
+
+.a-field {
+  position: absolute;
+  inset: -30% -10% -10%;
+  z-index: -1;
+  pointer-events: none;
+  filter: blur(64px);
+  opacity: 0.85;
+  background:
+    radial-gradient(38% 50% at 78% 30%, color-mix(in oklch, var(--color-brand) 30%, transparent), transparent 70%),
+    radial-gradient(30% 42% at 95% 70%, color-mix(in oklch, var(--color-viz-4) 35%, transparent), transparent 70%),
+    radial-gradient(34% 40% at 55% 85%, color-mix(in oklch, var(--color-brand-2) 26%, transparent), transparent 70%);
+}
+.a-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  box-shadow: inset 0 0 0 1px var(--color-hairline), 0 2px 8px -4px rgba(20, 26, 46, 0.12);
+}
+.a-field--center {
+  inset: -20%;
+  background:
+    radial-gradient(40% 55% at 30% 40%, color-mix(in oklch, var(--color-brand) 28%, transparent), transparent 70%),
+    radial-gradient(36% 50% at 75% 60%, color-mix(in oklch, var(--color-brand-2) 24%, transparent), transparent 70%),
+    radial-gradient(30% 40% at 60% 20%, color-mix(in oklch, var(--color-viz-4) 30%, transparent), transparent 70%);
+}
+
+/* A status pill: the word in its tone on a soft wash of the same tone. */
+.chip-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: color-mix(in oklch, currentColor 11%, transparent);
+}
+
+/* A: a list or table set on a raised card instead of between two ink rules. */
+.a-card {
+  border-radius: 22px;
+  border: 1px solid var(--color-hairline);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  padding: 0.25rem 0.75rem;
+}

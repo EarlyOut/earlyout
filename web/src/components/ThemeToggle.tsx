@@ -31,7 +31,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       onClick={flip}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
       title={dark ? "Light mode" : "Dark mode"}
-      className={`pressable grid size-8 place-items-center rounded-[6px] border border-hairline text-ink-2 hover:bg-sunk ${className}`}
+      className={`pressable grid size-10 place-items-center rounded-full border border-hairline bg-surface text-ink-2 hover:bg-sunk ${className}`}
     >
       {dark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
     </button>

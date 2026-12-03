@@ -36,7 +36,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "
     success: "border-buy/35 bg-buy-soft text-ink",
   }[tone];
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-[4px] border px-4 py-3 text-[14px] leading-relaxed", c)}>
+    <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-2xl border px-4 py-3 text-[14px] leading-relaxed", c)}>
       {children}
     </div>
   );
@@ -118,7 +118,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   const reduce = useReducedMotion();
   return (
-    <div role="radiogroup" aria-label={label} className="relative inline-grid max-w-full auto-cols-fr grid-flow-col overflow-x-auto rounded-[6px] bg-sunk p-[3px]">
+    <div role="radiogroup" aria-label={label} className="relative inline-grid max-w-full auto-cols-fr grid-flow-col overflow-x-auto rounded-full bg-sunk p-1">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -128,12 +128,12 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
             role="radio"
             aria-checked={active}
             onClick={() => onChange(o.value)}
-            className={cn("pressable relative whitespace-nowrap rounded-[4px] px-3.5 py-1.5 text-[13px] font-medium", active ? "text-ink" : "text-muted hover:text-ink")}
+            className={cn("pressable relative whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium", active ? "text-ink" : "text-muted hover:text-ink")}
           >
             {active && (
               <motion.span
                 layoutId={`seg-${label}`}
-                className="absolute inset-0 rounded-[4px] bg-surface shadow-[0_0_0_1px_var(--color-hairline),0_1px_2px_rgba(40,30,10,0.08)]"
+                className="absolute inset-0 rounded-full bg-surface shadow-[0_0_0_1px_var(--color-hairline),0_1px_2px_rgba(40,30,10,0.08)]"
                 transition={reduce ? { duration: 0 } : { duration: 0.22, ease: EASE }}
               />
             )}

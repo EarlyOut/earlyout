@@ -31,7 +31,7 @@ export function Tooltip({ x, y, children, align = "center" }: { x: number; y: nu
   return (
     <div
       role="status"
-      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-[4px] border border-hairline bg-surface px-2.5 py-1.5 text-xs shadow-[var(--shadow-float)]"
+      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-xl border border-hairline bg-surface px-3 py-2 shadow-[var(--shadow-float)] text-xs shadow-[var(--shadow-float)]"
       style={{ left: x, top: y, transform: `translate(${shift}, calc(-100% - 8px))` }}
     >
       {children}

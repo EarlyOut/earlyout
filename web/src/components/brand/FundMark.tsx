@@ -12,7 +12,7 @@ export function FundMark({ symbol, size = 28, className }: { symbol: string; siz
   return (
     <span
       aria-hidden
-      className={cn("grid shrink-0 place-items-center overflow-hidden rounded-[4px] border border-hairline bg-white dark:border-transparent dark:bg-[#e8f1f8]", className)}
+      className={cn("grid shrink-0 place-items-center overflow-hidden rounded-[10px] border border-hairline bg-white dark:border-transparent dark:bg-[#e8f1f8]", className)}
       style={{ width: size, height: size }}
     >
       {missing ? (

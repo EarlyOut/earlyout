@@ -8,10 +8,10 @@ export function TestnetStrip() {
     <div
       role="note"
       aria-label="Testnet notice"
-      className="flex h-7 w-full items-center justify-center gap-2 border-b border-hairline bg-surface-2 px-4 font-mono text-[11px] text-muted"
+      className="flex h-8 w-full items-center justify-center gap-2 bg-ink px-4 text-[12.5px] text-canvas/75"
     >
       <span className="truncate">Testnet preview. Test USDC only. Fund tokens are stand-ins.</span>
-      <Link href="/legal" className="shrink-0 text-ink-2 underline underline-offset-2 hover:text-ink">
+      <Link href="/legal" className="shrink-0 font-medium text-canvas underline underline-offset-2">
         Learn more
       </Link>
     </div>

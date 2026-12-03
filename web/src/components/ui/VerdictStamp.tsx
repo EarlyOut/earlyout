@@ -5,12 +5,12 @@ import type { Verdict } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<Verdict, string> = {
-  BUY: "border-buy text-buy",
-  REFUSE: "border-refuse text-refuse",
-  HALT: "border-halt text-halt",
+  BUY: "text-buy",
+  REFUSE: "text-refuse",
+  HALT: "text-halt",
 };
 
-/// The verdict as a rubber stamp on a term sheet. The word is always written,
+/// The verdict as a status pill on the quote. The word is always written,
 /// never colour alone; the reason sits in the title for pointer users and
 /// is spoken by screen readers.
 export function VerdictStamp({ verdict, reason, animate = true, className }: { verdict: Verdict; reason?: string; animate?: boolean; className?: string }) {
@@ -24,11 +24,11 @@ export function VerdictStamp({ verdict, reason, animate = true, className }: { v
       aria-label={reason ? `${verdict}: ${reason}` : verdict}
       title={reason}
       className={cn(
-        "inline-block rotate-[7deg] select-none rounded-[3px] border-[1.5px] bg-surface px-2 py-0.5 font-mono text-[11px] font-medium tracking-[0.12em]",
+        "chip-status select-none font-semibold tracking-[0.02em]",
         TONE[verdict],
         className,
       )}
-      initial={animate ? { opacity: 0, scale: 1.5 } : false}
+      initial={animate ? { opacity: 0, scale: 0.9 } : false}
       animate={{ opacity: 1, scale: 1 }}
       transition={reduce ? { duration: 0 } : { duration: 0.26, ease: [0.23, 1, 0.32, 1] }}
     >
