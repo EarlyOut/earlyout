@@ -37,6 +37,8 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         uint16 creditBps;
         uint256 payout;
         uint256 capacityLeft;
+        uint16 protocolBps; // Earlyout's sale fee, a fifth term the seller pays
+        uint256 saleFee; // that fee in USDC (6dp), sent to the treasury at sale
     }
 
     /// @dev Carried value runs on a straight line from (t0, value0) at `rate`
@@ -52,6 +54,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         uint64 t0; // last checkpoint
         uint64 settleAt; // payout date, cached from ClaimToken
         bool folded; // matured and moved into maturedValue
+        uint256 grossTarget; // USDC expected at payout before the performance fee (6dp); target is net of it
     }
 
     uint256 private constant BPS = 10_000;
@@ -84,6 +87,16 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
     /// @notice Where idle USDC earns Treasury yield as USYC. Zero when unused.
     UsycSleeve public sleeve;
 
+    /// @notice Hard caps on Earlyout's fees, fixed in code.
+    uint16 public constant MAX_PROTOCOL_BPS = 200;
+    uint16 public constant MAX_PERFORMANCE_BPS = 3000;
+    /// @notice Sale fee: a fifth spread term the seller pays, sent to the treasury at sale.
+    uint16 public protocolBps;
+    /// @notice Performance fee: Earlyout's share of each claim's realised gain, paid at settlement.
+    uint16 public performanceBps;
+    /// @notice Where both fees go.
+    address public treasury;
+
     event ClaimSold(
         uint256 indexed claimId,
         address indexed receiver,
@@ -100,6 +113,11 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
     event FundImpaired(address indexed fund);
     event FundRecovered(address indexed fund);
     event SleeveSet(address indexed sleeve);
+    event ProtocolFeeSet(uint16 bps);
+    event PerformanceFeeSet(uint16 bps);
+    event TreasurySet(address indexed treasury);
+    event SaleFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount);
+    event PerformanceFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount);
 
     error NotBuyable(Verdict verdict, string reason);
     error BelowMinPayout(uint256 payout, uint256 minPayout);
@@ -115,6 +133,8 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
     error FundNotListed(address fund);
     error SleeveNotEmpty();
     error SleeveShort();
+    error FeeTooHigh(uint16 bps, uint16 cap);
+    error BadTreasury(address treasury);
 
     constructor(
         IERC20 usdc_,
@@ -128,6 +148,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         oracle = oracle_;
         claims = claims_;
         wrapper = wrapper_;
+        treasury = msg.sender;
     }
 
     // ---------------------------------------------------------------- pricing
@@ -158,15 +179,21 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         q.baseBps = registry.baseBps();
         q.creditBps = t.creditBps;
 
-        uint256 assets = totalAssets();
-        q.utilBps = _toBps(assets == 0 ? 0 : uint256(registry.utilSlopeBps()) * deployedUsdc / assets);
+        {
+            uint256 assets = totalAssets();
+            q.utilBps = _toBps(assets == 0 ? 0 : uint256(registry.utilSlopeBps()) * deployedUsdc / assets);
+        }
 
         uint256 secs = settleAt > block.timestamp ? settleAt - block.timestamp : 0;
         q.timeBps = _toBps(uint256(t.volBps) * Math.sqrt(secs * 1e18 / YEAR) / 1e9);
 
-        uint256 spread = uint256(q.baseBps) + q.utilBps + q.timeBps + q.creditBps;
-        uint256 value = amount * nav / 1e30;
-        q.payout = spread >= BPS ? 0 : value * (BPS - spread) / BPS;
+        q.protocolBps = protocolBps;
+        uint256 spread = uint256(q.baseBps) + q.utilBps + q.timeBps + q.creditBps + q.protocolBps;
+        if (spread < BPS) {
+            uint256 value = amount * nav / 1e30;
+            q.payout = value * (BPS - spread) / BPS;
+            q.saleFee = value * q.protocolBps / BPS;
+        }
         q.capacityLeft = t.exposureCapUsdc > fundCost[fund] ? t.exposureCapUsdc - fundCost[fund] : 0;
 
         if (status == oracle.STATUS_FAILED()) return _verdict(q, Verdict.HALT, "Issuer reports failure");
@@ -180,8 +207,8 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         if (q.payout == 0 && spread < BPS) return _verdict(q, Verdict.REFUSE, "Amount too small");
         if (secs == 0) return _verdict(q, Verdict.REFUSE, "Claim is already due");
         if (spread >= BPS) return _verdict(q, Verdict.REFUSE, "Spread too wide");
-        if (fundCost[fund] + q.payout > t.exposureCapUsdc) return _verdict(q, Verdict.REFUSE, "Over the fund cap");
-        if (idleUsdc() + sleeveValue() < q.payout) return _verdict(q, Verdict.REFUSE, "Vault short of USDC");
+        if (fundCost[fund] + q.payout + q.saleFee > t.exposureCapUsdc) return _verdict(q, Verdict.REFUSE, "Over the fund cap");
+        if (idleUsdc() + sleeveValue() < q.payout + q.saleFee) return _verdict(q, Verdict.REFUSE, "Vault short of USDC");
         return _verdict(q, Verdict.BUY, "");
     }
 
@@ -213,9 +240,31 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         if (q.payout < minPayout) revert BelowMinPayout(q.payout, minPayout);
         payout = q.payout;
 
-        (address fund, uint64 settleAt) = claims.meta(claimId);
         claims.safeTransferFrom(msg.sender, address(this), claimId, amount, "");
+        uint256 paid = payout + q.saleFee;
+        {
+            (address fund, uint64 settleAt) = claims.meta(claimId);
+            _bookSale(fund, claimId, settleAt, amount, amount * q.nav / 1e30, paid);
+            fundCost[fund] += paid;
+        }
+        deployedUsdc += paid;
 
+        _ensureIdle(paid);
+        usdc.safeTransfer(receiver, payout);
+        if (q.saleFee > 0) {
+            usdc.safeTransfer(treasury, q.saleFee);
+            emit SaleFeePaid(claimId, treasury, q.saleFee);
+        }
+        emit ClaimSold(claimId, receiver, amount, payout, q.nav, q.baseBps, q.utilBps, q.timeBps, q.creditBps);
+    }
+
+    /// @dev Adds a sale to the claim's position. Both the payout and the sale
+    ///      fee left liquidity providers' cash, so both are cost (`paid`). The
+    ///      accrual runs toward the net target: the gross amount expected at
+    ///      payout minus Earlyout's performance share of the expected gain.
+    function _bookSale(address fund, uint256 claimId, uint64 settleAt, uint256 amount, uint256 grossAdd, uint256 paid)
+        private
+    {
         _fold(fund, AUTO_FOLD);
         Position storage p = positions[claimId];
         uint256 v;
@@ -226,18 +275,14 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
             v = positionValue(claimId);
             _removeAccrual(fund, p);
         }
+        uint256 gainAdd = grossAdd > paid ? grossAdd - paid : 0;
         p.amount += amount;
-        p.cost += payout;
-        p.value0 = v + payout;
-        p.target += amount * q.nav / 1e30;
+        p.cost += paid;
+        p.value0 = v + paid;
+        p.grossTarget += grossAdd;
+        p.target += grossAdd - gainAdd * performanceBps / BPS;
         p.t0 = uint64(block.timestamp);
         _addAccrual(fund, p);
-        fundCost[fund] += payout;
-        deployedUsdc += payout;
-
-        _ensureIdle(payout);
-        usdc.safeTransfer(receiver, payout);
-        emit ClaimSold(claimId, receiver, amount, payout, q.nav, q.baseBps, q.utilBps, q.timeBps, q.creditBps);
     }
 
     /// @notice Buy `amount` of a claim the vault holds. Buyer must be allowlisted on ClaimToken.
@@ -259,6 +304,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         uint256 costShare = p.cost * amount / p.amount;
         p.value0 = v - v * amount / p.amount;
         p.target -= p.target * amount / p.amount;
+        p.grossTarget -= p.grossTarget * amount / p.amount;
         p.amount -= amount;
         p.cost -= costShare;
         p.t0 = uint64(block.timestamp);
@@ -290,6 +336,25 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
         deployedUsdc -= p.cost;
         delete positions[claimId];
         emit ClaimSettled(claimId, received);
+
+        uint256 fee = impaired[fund] ? 0 : performanceFee(p.cost, p.target, p.grossTarget, received);
+        if (fee > 0) {
+            usdc.safeTransfer(treasury, fee);
+            emit PerformanceFeePaid(claimId, treasury, fee);
+        }
+    }
+
+    /// @notice Earlyout's share of a settled claim's actual gain. The share is
+    ///         the one the position accrued net of: (grossTarget - target) over
+    ///         the expected gain, so NAV drift is split in the same ratio and
+    ///         sales into one claim at different rates blend. Zero on a loss.
+    function performanceFee(uint256 cost, uint256 target, uint256 grossTarget, uint256 received)
+        public
+        pure
+        returns (uint256)
+    {
+        if (grossTarget <= cost || received <= cost || grossTarget <= target) return 0;
+        return (received - cost) * (grossTarget - target) / (grossTarget - cost);
     }
 
     /// @notice Once the oracle reports the issuer failed, write the fund's
@@ -377,6 +442,29 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard {
     function _removeAccrual(address fund, Position storage p) private {
         accBase[fund] -= int256(p.value0 * WAD) - int256(p.rate * p.t0);
         accRate[fund] -= p.rate;
+    }
+
+    // ---------------------------------------------------------------- fees
+
+    /// @notice Set the sale fee. Applies to sales after this call.
+    function setProtocolFee(uint16 bps) external onlyOwner {
+        if (bps > MAX_PROTOCOL_BPS) revert FeeTooHigh(bps, MAX_PROTOCOL_BPS);
+        protocolBps = bps;
+        emit ProtocolFeeSet(bps);
+    }
+
+    /// @notice Set the performance fee. Open claims keep the rate they were bought under.
+    function setPerformanceFee(uint16 bps) external onlyOwner {
+        if (bps > MAX_PERFORMANCE_BPS) revert FeeTooHigh(bps, MAX_PERFORMANCE_BPS);
+        performanceBps = bps;
+        emit PerformanceFeeSet(bps);
+    }
+
+    /// @notice Set where fees go. Never zero, never the vault itself.
+    function setTreasury(address t) external onlyOwner {
+        if (t == address(0) || t == address(this)) revert BadTreasury(t);
+        treasury = t;
+        emit TreasurySet(t);
     }
 
     // ---------------------------------------------------------------- USYC sleeve

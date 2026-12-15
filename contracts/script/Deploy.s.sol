@@ -75,6 +75,10 @@ contract Deploy is Script {
     }
 
     function _configure(Deployed memory d, Params memory p) internal {
+        // Earlyout's fees: 0.5% sale fee and 10% of each claim's gain, paid to the owner (testnet values, unaudited).
+        d.vault.setProtocolFee(50);
+        d.vault.setPerformanceFee(1000);
+        d.vault.setTreasury(p.newOwner);
         d.registry.listFund(address(d.fundA), _terms("ACRED", 90 days, 1 days, p.cap));
         d.registry.listFund(address(d.fundB), _terms("ACREDd", 15 minutes, 5 minutes, p.cap));
 

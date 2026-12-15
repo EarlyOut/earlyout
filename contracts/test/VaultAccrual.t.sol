@@ -109,6 +109,41 @@ contract VaultAccrualTest is Base {
         assertGe(lpAfter - lpAtSale, gain * 99 / 100, "LP keeps the gain it funded");
     }
 
+    /// The same attack with Earlyout's fees on: the attacker still makes at most
+    /// 1 USDC, and liquidity providers keep their net share of the gain.
+    function test_snipingNoLongerPaysWithFees() public {
+        address treasury = makeAddr("treasury");
+        vault.setProtocolFee(50);
+        vault.setPerformanceFee(1000);
+        vault.setTreasury(treasury);
+        (uint256 id,) = sellA(10e18);
+        (, uint256 cost,,,,,,,) = vault.positions(id);
+        uint256 lpAtSale = vault.convertToAssets(vault.balanceOf(lp));
+        uint256 feeBefore = usdc.balanceOf(treasury);
+        vm.warp(_settleAt(id));
+        _freshNav();
+
+        address attacker = makeAddr("attacker");
+        uint256 stake = 1_000_000e6;
+        usdc.mint(attacker, stake);
+        vm.startPrank(attacker);
+        usdc.approve(address(vault), type(uint256).max);
+        vault.deposit(stake, attacker);
+        vm.stopPrank();
+
+        uint256 received = vault.settle(id);
+        uint256 perfFee = usdc.balanceOf(treasury) - feeBefore;
+
+        uint256 sh = vault.balanceOf(attacker);
+        vm.prank(attacker);
+        uint256 out = vault.redeem(sh, attacker, attacker);
+        uint256 lpAfter = vault.convertToAssets(vault.balanceOf(lp));
+
+        assertGt(perfFee, 0, "fee was charged");
+        assertLe(out > stake ? out - stake : 0, 1e6, "attacker makes at most 1 USDC");
+        assertGe(lpAfter - lpAtSale, (received - cost - perfFee) * 99 / 100, "LP keeps its net share of the gain");
+    }
+
     function test_partialBuyReducesValueProRata() public {
         (uint256 id,) = sellA(2e18);
         vm.warp(block.timestamp + 45 days);
@@ -150,7 +185,7 @@ contract VaultAccrualTest is Base {
     // ------------------------------------------------------------ running totals
 
     function _folded(uint256 id) internal view returns (bool f) {
-        (,,,,,,, f) = vault.positions(id);
+        (,,,,,,, f,) = vault.positions(id);
     }
 
     function test_acredRealTermsHundredDays() public {
