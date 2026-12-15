@@ -66,10 +66,6 @@ export function useSell() {
   const done = useInvalidateAll();
   return useMutation({
     mutationFn: (v: { fund: Address; amount: bigint; minPayout: bigint }) => source.sell(v.fund, v.amount, v.minPayout),
-    onSuccess: (r) => {
-      // Index this sale into Arkiv right away, from its receipt; the Book reads from there.
-      void fetch("/api/arkiv/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tx: r.hash }) }).catch(() => undefined);
-    },
     onSettled: done,
   });
 }
@@ -99,11 +95,6 @@ export function useBuy() {
   const done = useInvalidateAll();
   return useMutation({
     mutationFn: (v: { claimId: bigint; amount: bigint; maxCost: bigint }) => source.buy(v.claimId, v.amount, v.maxCost),
-    onSuccess: (r) => {
-      // Record the buy on Arkiv right away, so the Book updates within seconds.
-      if (MODE !== "chain") return;
-      void fetch("/api/arkiv/sync", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tx: r.hash }) }).catch(() => undefined);
-    },
     onSettled: done,
   });
 }

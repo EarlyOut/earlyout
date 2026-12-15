@@ -105,13 +105,12 @@ test.describe("Status", () => {
 });
 
 test.describe("Book", () => {
-  test("lists open claims from the book API with Arkiv provenance", async ({ page }) => {
+  test("lists open claims from the book API with Arc proof links", async ({ page }) => {
     await page.goto("/book");
     await expect(page.getByRole("heading", { name: "Open claims" })).toBeVisible();
     await expect(page.getByText("Paid for them", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Arkiv entity" }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Arc transaction" }).first()).toBeVisible();
-    await expect(page.getByText(/Written to Arkiv Rabdi by/)).toBeVisible();
+    await expect(page.getByText(/Read live from the Vault on Arc/)).toBeVisible();
   });
 });
 

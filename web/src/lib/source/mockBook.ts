@@ -8,7 +8,7 @@ export function mockBook() {
     fund: symbol === "ACRED" ? "0x000000000000000000000000000000000000a11a" : "0x000000000000000000000000000000000000a11b",
     symbol,
     settleAt,
-    status: "open",
+    status: "open" as const,
     amount: amount.toString(),
     usdcPaid: paid.toString(),
     nav,
@@ -20,8 +20,6 @@ export function mockBook() {
     holder: "0x00000000000000000000000000000000000000ab",
     txHash: `0x${(0x5555 + i).toString(16).padStart(64, "0")}`,
     soldAt: now - 600 * i,
-    expiresAt: settleAt,
-    owner: "0x343F684dAFFf216CDf38a40888662148eBa07Fd7",
   });
   return {
     claims: [
@@ -29,9 +27,5 @@ export function mockBook() {
       claim(2, "ACRED", now + 89 * 86400, 10n ** 16n, 10_470_000n),
       claim(3, "ACRED", now + 89 * 86400, 2n * 10n ** 16n, 20_930_000n),
     ],
-    funds: [],
-    writer: "0x343F684dAFFf216CDf38a40888662148eBa07Fd7",
-    explorer: "https://rabdi.explorer.arkiv.network",
-    source: "mock",
   };
 }

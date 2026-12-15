@@ -7,7 +7,6 @@ import { Notice, Spinner } from "@/components/ui/primitives";
 import { useBook } from "@/hooks/useBook";
 import { errorMessage } from "@/hooks/useEarlyout";
 import { useNow } from "@/hooks/useNow";
-import { addresses } from "@/lib/addresses";
 import { COPY } from "@/lib/copy";
 import { fmtBps, fmtDay, fmtUnits, fmtUsdc, timeUntil } from "@/lib/format";
 import { expectedReturn } from "@/lib/metrics";
@@ -18,9 +17,8 @@ const C = COPY.app.positions;
 export default function PositionsPage() {
   const book = useBook();
   const now = useNow();
-  const held = (book.data?.claims ?? []).filter(
-    (c) => book.data?.source === "mock" || !addresses.vault || c.holder.toLowerCase() === addresses.vault.toLowerCase(),
-  );
+  // Every book row is a claim the Vault holds; the reader keeps only those.
+  const held = book.data?.claims ?? [];
   const sum = positionsSummary(held);
   const ret = expectedReturn(sum.cost, sum.expected, 0);
 

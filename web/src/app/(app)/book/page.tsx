@@ -16,16 +16,11 @@ import { positionsSummary } from "@/lib/positions";
 
 const C = COPY.app.book;
 
-function Proof({ tx, entity }: { tx: string; entity: string }) {
+function Proof({ tx }: { tx: string }) {
   return (
-    <span className="inline-flex flex-wrap gap-x-3 text-[13px]">
-      <a className="text-ink underline underline-offset-4" href={txUrl(tx as `0x${string}`)} target="_blank" rel="noreferrer">
-        Arc transaction
-      </a>
-      <a className="text-ink underline underline-offset-4" href={entity} target="_blank" rel="noreferrer">
-        Arkiv entity
-      </a>
-    </span>
+    <a className="text-[13px] text-ink underline underline-offset-4" href={txUrl(tx as `0x${string}`)} target="_blank" rel="noreferrer">
+      Arc transaction
+    </a>
   );
 }
 
@@ -37,7 +32,6 @@ export default function BookPage() {
   const rows = (book.data?.claims ?? []).filter((c) => filter === "all" || c.symbol === filter);
   const sum = positionsSummary(rows);
   const discount = (c: (typeof rows)[number]) => c.baseBps + c.utilBps + c.timeBps + c.creditBps;
-  const entity = (key: string) => `${book.data?.explorer}/entity/${key}`;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
@@ -107,7 +101,7 @@ export default function BookPage() {
                       <span className="num whitespace-nowrap">pays in {timeUntil(c.settleAt, now)}</span>
                     </div>
                     <div className="mt-1.5">
-                      <Proof tx={c.txHash} entity={entity(c.key)} />
+                      <Proof tx={c.txHash} />
                     </div>
                   </li>
                 ))}
@@ -144,7 +138,7 @@ export default function BookPage() {
                         </td>
                         <td className="num text-muted">{shortAddr(c.holder)}</td>
                         <td>
-                          <Proof tx={c.txHash} entity={entity(c.key)} />
+                          <Proof tx={c.txHash} />
                         </td>
                       </tr>
                     ))}
@@ -156,7 +150,7 @@ export default function BookPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="t-caption">
-              Written to Arkiv Rabdi by {book.data.writer ? <span className="t-mono break-all">{book.data.writer}</span> : "the Earlyout writer wallet"}. Every entry disappears by itself on its payout day.
+              Read live from the Vault on Arc. A claim leaves the book once it is bought or reaches its payout day.
             </p>
             <Link href="/buy" className="text-[14px] font-medium text-ink underline underline-offset-4">
               {C.buyLink}

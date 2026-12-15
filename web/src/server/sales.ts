@@ -3,7 +3,7 @@ import { erc20Abi, parseAbiItem, type Address } from "viem";
 import { wrapperAbi } from "@/lib/abi";
 import { toSaleRow, type SaleRow } from "@/lib/salesRows";
 import { arcPublic } from "@/server/arc";
-import { deployBlock, MAX_RANGE } from "@/server/arkiv/sync";
+import { deployBlock, MAX_RANGE } from "@/server/logs";
 import { createScanner } from "@/server/logScan";
 
 const claimSold = parseAbiItem(
@@ -63,7 +63,7 @@ function timeOf(block: bigint) {
 }
 
 /// Every sale paid to `receiver`, newest first, from the Vault's ClaimSold
-/// logs (Arkiv records expire on payout, so history comes from Arc itself).
+/// logs on Arc.
 export async function readSales(receiver: Address): Promise<SaleRow[]> {
   const head = await arcPublic.getBlockNumber();
   const logs = await soldScanner()(receiver.toLowerCase(), head, (fromBlock, toBlock) =>

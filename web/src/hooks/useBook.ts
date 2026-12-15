@@ -2,9 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { mockEmpty } from "@/lib/demo";
-import type { BookClaim } from "@/server/arkiv/read";
+import type { BookClaim } from "@/lib/book";
 
-export type Book = { claims: BookClaim[]; writer: string | null; explorer: string; source: string };
+export type Book = { claims: BookClaim[] };
 
 async function fetchBook(): Promise<Book> {
   const res = await fetch("/api/book");
@@ -13,7 +13,7 @@ async function fetchBook(): Promise<Book> {
   return mockEmpty() ? { ...body, claims: [] } : body;
 }
 
-/// Open claims, read from Arkiv through /api/book.
+/// Claims the Vault holds, read from Arc through /api/book.
 export function useBook() {
   return useQuery({ queryKey: ["book", mockEmpty()], queryFn: fetchBook, refetchInterval: 10_000 });
 }

@@ -7,7 +7,7 @@ import { buttonClass } from "@/components/ui/buttonClass";
 import { COPY } from "@/lib/copy";
 
 const H = COPY.home;
-const BUILT_ON = ["Arc", "Circle USDC", "Chainlink", "Arkiv"];
+const BUILT_ON = ["Arc", "Circle USDC", "Circle Wallets", "Chainlink"];
 
 export default function Landing() {
   const ways = [

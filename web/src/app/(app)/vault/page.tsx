@@ -13,7 +13,6 @@ import { isScheduled } from "@/lib/glossary";
 import { AppHeader } from "@/components/AppHeader";
 import { errorMessage, useAccountState, useDeposit, useFunds, useVault, useWallet, useWithdraw } from "@/hooks/useEarlyout";
 import { useBook } from "@/hooks/useBook";
-import { addresses } from "@/lib/addresses";
 import { COPY } from "@/lib/copy";
 import { fmtBps, fmtUsdc, parseUnitsSafe } from "@/lib/format";
 import { positionsSummary } from "@/lib/positions";
@@ -67,7 +66,7 @@ export default function VaultPage() {
 
   const v = vault.data;
   const util = v && v.totalAssets > 0n ? Number((v.deployed * 10000n) / v.totalAssets) : 0;
-  const held = (book.data?.claims ?? []).filter((c) => !addresses.vault || c.holder.toLowerCase() === addresses.vault.toLowerCase() || book.data?.source === "mock");
+  const held = book.data?.claims ?? [];
   const sum = positionsSummary(held);
 
   return (

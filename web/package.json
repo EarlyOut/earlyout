@@ -10,14 +10,12 @@
     "typecheck": "tsc --noEmit",
     "check": "pnpm lint && pnpm typecheck",
     "sync-addresses": "node --experimental-strip-types scripts/sync-addresses.ts",
-    "arkiv:query": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/arkiv-query.ts",
     "impair": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/impair.ts",
     "test:e2e": "playwright test",
     "check:abi": "node --experimental-strip-types scripts/check-abi.ts",
     "test:unit": "node --experimental-strip-types --test \"test/**/*.test.ts\""
   },
   "dependencies": {
-    "@arkiv-network/sdk": "^1.0.1",
     "@circle-fin/w3s-pw-web-sdk": "1.1.11",
     "@tanstack/react-query": "^5.106.1",
     "clsx": "^2.1.1",

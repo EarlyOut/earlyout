@@ -10,7 +10,6 @@ import { Button, Notice, Spinner } from "../ui/primitives";
 import { useBook } from "@/hooks/useBook";
 import { errorMessage, useAccountState, useBuy, useClaimPosition, useHoldings, useRedeem, useWallet } from "@/hooks/useEarlyout";
 import { useNow } from "@/hooks/useNow";
-import { addresses } from "@/lib/addresses";
 import { txUrl } from "@/lib/chain";
 import { COPY } from "@/lib/copy";
 import { fmtBps, fmtDay, fmtUnits, fmtUsdc, timeUntil } from "@/lib/format";
@@ -43,11 +42,9 @@ export function BuyScreen() {
   const [last, setLast] = useState<Receipt | null>(null);
 
   const mine = new Set((holdings.data ?? []).map((h) => h.claimId));
-  const vault = addresses.vault?.toLowerCase();
   const grouped = new Map<bigint, OpenClaim>();
   for (const c of book.data?.claims ?? []) {
     if (c.status !== "open" || c.settleAt <= now) continue;
-    if (book.data?.source !== "mock" && vault && c.holder.toLowerCase() !== vault) continue;
     const id = BigInt(c.claimId);
     if (mine.has(id)) continue;
     const g = grouped.get(id);

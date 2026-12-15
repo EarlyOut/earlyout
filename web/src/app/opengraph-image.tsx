@@ -59,7 +59,7 @@ export default async function OpenGraphImage() {
           <div style={{ display: "flex", gap: "26px", fontSize: 17, fontFamily: "Geist Mono", color: MUTED, letterSpacing: "2px" }}>
             <span>USDC ON ARC</span>
             <span>NAV BY CHAINLINK</span>
-            <span>BOOK ON ARKIV</span>
+            <span>WALLETS BY CIRCLE</span>
           </div>
         </div>
         <div style={{ display: "flex", flex: 1, alignItems: "center", justifyContent: "center", borderLeft: `1px solid ${RULE}` }}>

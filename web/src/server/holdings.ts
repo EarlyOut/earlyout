@@ -3,7 +3,7 @@ import { parseAbiItem, type Address } from "viem";
 import { addresses } from "@/lib/addresses";
 import { wrapperAbi } from "@/lib/abi";
 import { arcPublic } from "@/server/arc";
-import { deployBlock, MAX_RANGE } from "@/server/arkiv/sync";
+import { deployBlock, MAX_RANGE } from "@/server/logs";
 import { createScanner } from "@/server/logScan";
 import { readState } from "@/server/state";
 
@@ -18,9 +18,7 @@ function boughtScanner() {
 
 export type KnownClaim = { claimId: string; fund: Address; symbol: string; settleAt: number; nav: string };
 
-/// Every claim this wallet has bought from the Vault, from Arc's ClaimBought
-/// logs. Arkiv records expire on the payout date, which is exactly when a
-/// holder needs the claim to redeem it, so holdings never depend on them.
+/// Every claim this wallet has bought from the Vault, from Arc's ClaimBought logs.
 export async function claimsBoughtBy(buyer: Address): Promise<KnownClaim[]> {
   const head = await arcPublic.getBlockNumber();
   const logs = await boughtScanner()(buyer.toLowerCase(), head, (fromBlock, toBlock) =>

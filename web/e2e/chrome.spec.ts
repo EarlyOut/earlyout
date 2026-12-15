@@ -47,7 +47,7 @@ test.describe("Chrome", () => {
       ["/holders", "Sell the wait, keep the value."],
       ["/liquidity", "Earn a return on every early exit."],
       ["/platforms", "Give your clients an exit between windows."],
-      ["/docs", "Contracts, APIs and the public book."],
+      ["/docs", "Contracts, APIs and the open claims book."],
       ["/security", "Reviewed, tested, and plain about what is left."],
       ["/company", "We sell the wait."],
       ["/legal", "Read this before you click anything."],

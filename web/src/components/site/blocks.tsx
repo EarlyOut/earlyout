@@ -174,7 +174,7 @@ export const contracts: [string, string, string][] = [
   ["ClaimWrapper", "0xfc7E6ECF94e88E050c73733aC3cf03f831115952", "deposit, depositAndSell, collect, redeem"],
   ["UsycSleeve", "0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277", "Holds the vault's idle USDC as USYC, Circle's tokenized Treasury fund"],
   ["ClaimToken", "0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090", "ERC-1155 claims, one id per fund and payout date"],
-  ["NavOracle", "0xCd55924a73771d508887905473d93B981ac4A08b", "Chainlink Runtime Environment (CRE) receiver: NAV, time, issuer status"],
+  ["NavOracle", "0xCd55924a73771d508887905473d93B981ac4A08b", "NAV, time and issuer status, written by the ops wallet"],
   ["FundRegistry", "0x634697188F17eC1064f6e9A0aE000a504983dCe4", "Listed funds and pricing terms"],
   ["IssuerStub", "0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe", "Stand-in issuer redemption desk"],
   ["ACRED (stand-in)", "0xCd5DE841b0f781A866cA6E978A19d6d5431683E2", "Fund token, 90-day payout"],

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: { default: `${SITE_NAME}: ${SITE_TAGLINE}`, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  keywords: ["tokenized funds", "redemption", "private credit", "liquidity", "USDC", "Arc", "Chainlink CRE", "Arkiv", "ACRED"],
+  keywords: ["tokenized funds", "redemption", "private credit", "liquidity", "USDC", "Arc", "Circle", "Chainlink", "ACRED"],
   authors: [{ name: "The Earlyout team", url: "https://github.com/ETH-Global-Mumbai-2026/earlyout" }],
   creator: "The Earlyout team",
   alternates: { canonical: "/" },

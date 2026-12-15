@@ -31,7 +31,7 @@ export const API_ENDPOINTS: Endpoint[] = [
   {
     method: "GET",
     path: "/api/book",
-    purpose: "Open claims and the fund directory, read from Arkiv.",
+    purpose: "Claims the Vault holds, read live from Arc.",
     example: "/api/book",
   },
 ];

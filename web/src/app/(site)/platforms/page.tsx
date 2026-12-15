@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CloseBand, CTA, Code, PageHeader, Section } from "@/components/site/blocks";
+import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
 import { EndpointList } from "@/components/site/EndpointList";
 import { COPY } from "@/lib/copy";
 import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
@@ -31,16 +31,6 @@ export default function Platforms() {
         <Link href="/api-access" className="mt-5 inline-block text-[14px] font-medium text-ink underline underline-offset-4">
           {C.api.link}
         </Link>
-      </Section>
-
-      <Section layout="split" title={C.arkiv.title} lede={C.arkiv.lede}>
-        <Code>{`const page = await client
-  .select()
-  .from(Claims)                       // schema "earlyout.claims"
-  .where(eq("status", "open"))
-  .ownedBy("0x343F684dAFFf216CDf38a40888662148eBa07Fd7")
-  .orderBy(asc("settleAt"))
-  .fetch()`}</Code>
       </Section>
 
       <CloseBand title={C.contact.title} lede={C.contact.lede}>

@@ -75,16 +75,6 @@ export default function Docs() {
   --rpc-url https://rpc.testnet.arc.io`}</Code>
       </Section>
 
-      <Section tint layout="split" title={C.arkiv.title} lede={C.arkiv.lede}>
-        <Code>{`const page = await client
-  .select()
-  .from(Claims)                       // schema "earlyout.claims"
-  .where(eq("status", "open"))
-  .ownedBy("0x343F684dAFFf216CDf38a40888662148eBa07Fd7")
-  .orderBy(asc("settleAt"))
-  .fetch()`}</Code>
-      </Section>
-
       <Section title={C.oracle.title} lede={C.oracle.lede}>
         <div className="sheet p-4 sm:p-6">
           <OracleFlow />
@@ -92,7 +82,7 @@ export default function Docs() {
         <div className="mt-6">
           <Code>{`report = abi.encode(address fund, uint256 nav, uint8 navDecimals, uint64 updatedAt, uint8 status)
 // status 0 = OK, 1 = FAILED. Equal updatedAt accepted, older rejected, more than 5 minutes ahead rejected.
-// The CRE workflow is in cre/nav-bridge: cron, mainnet feed read, issuer API, writeReport to arc-testnet.`}</Code>
+// Written by the ops wallet from /api/nav/push: Chainlink feed on Ethereum, issuer status, onReport on Arc.`}</Code>
         </div>
       </Section>
 
