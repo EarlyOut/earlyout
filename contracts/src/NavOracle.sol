@@ -5,9 +5,10 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {IReceiver} from "./interfaces/IReceiver.sol";
 
-/// @notice Receives NAV and issuer status reports from the Chainlink CRE
-///         forwarder. Any address can be set as forwarder, so a script can
-///         stand in for CRE until the workflow is live.
+/// @notice Receives NAV and issuer status reports from its forwarder. Today
+///         the forwarder is the ops wallet, which reads Chainlink NAV feeds and
+///         pushes them. The report interface follows Chainlink's receiver
+///         format, so a decentralised forwarder can take over later.
 contract NavOracle is IReceiver, Ownable {
     struct NavData {
         uint256 nav; // normalised to 18 decimals
@@ -56,7 +57,7 @@ contract NavOracle is IReceiver, Ownable {
         emit ForwarderUpdated(forwarder_);
     }
 
-    /// @notice Pin reports to one workflow owner. The CRE forwarder is shared by
+    /// @notice Pin reports to one workflow owner. A shared forwarder is used by
     ///         every workflow, so the sender check alone does not say whose report
     ///         this is. Leave at zero while using the permissionless simulation
     ///         forwarder, set it before pointing at the deployed forwarder.

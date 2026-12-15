@@ -5,22 +5,22 @@ import { useRef } from "react";
 import { type Boxes, Coin, NodeCard, type Pt, Resting, Stage, Steps, Token, Traveler, type Wire, Wires, bottom, right, roundPath, useBoxes, usePhase, useScene } from "./Scene";
 
 const LABEL =
-  "Where the price comes from. A Chainlink price feed on Ethereum and the issuer's status reach a Chainlink CRE workflow, which signs one report and sends it to NavOracle on Arc. The vault prices every sale from NavOracle, and each sale is written to Arkiv, the public book.";
+  "Where the price comes from. Our ops wallet reads a Chainlink price feed on Ethereum and the issuer's status, and writes one report to NavOracle on Arc. The vault prices every sale from NavOracle, and each sale is a public Arc transaction.";
 
 const STEPS = [
   "Chainlink reads the fund price on Ethereum, and the issuer reports its status",
-  "The CRE workflow signs one report and sends it to NavOracle on Arc",
-  "The vault prices each sale, and each sale is written to Arkiv, the public book",
+  "Our ops wallet writes one report to NavOracle on Arc",
+  "The vault prices each sale, and each sale is a public Arc transaction",
 ] as const;
 
 type WireId = "nav" | "status" | "report" | "price" | "sale";
 
 const PHASES: { ms: number; step: number; focus: string[]; wires: WireId[] }[] = [
   { ms: 1600, step: 0, focus: ["feed", "issuer"], wires: ["nav", "status"] },
-  { ms: 1400, step: 1, focus: ["cre"], wires: ["report"] },
+  { ms: 1400, step: 1, focus: ["push"], wires: ["report"] },
   { ms: 1400, step: 1, focus: ["oracle"], wires: ["price"] },
   { ms: 1500, step: 2, focus: ["vault"], wires: ["sale"] },
-  { ms: 1500, step: 2, focus: ["arkiv"], wires: [] },
+  { ms: 1500, step: 2, focus: ["ledger"], wires: [] },
 ];
 const DURATIONS = PHASES.map((p) => p.ms);
 const STEP_MS = [0, 1, 2].map((s) => PHASES.filter((p) => p.step === s).reduce((t, p) => t + p.ms, 0));
@@ -37,28 +37,28 @@ const WIRE_IDS = Object.keys(CHIPS) as WireId[];
 type Geo = { wires: Wire[]; labels: Record<WireId, { at: Pt; anchor: "center" | "left" | "right" }> };
 
 /// Wide screens: the price runs left to right along the top row, the issuer
-/// status joins the CRE workflow from below, and Arkiv hangs under the vault.
+/// status joins the NAV push from below, and the sale record hangs under the vault.
 /// Narrow screens: the two inputs side by side, then one column down.
 function geometry(b: Boxes): Geo | null {
-  const { feed, issuer, cre, oracle, vault, arkiv } = b;
-  if (!feed || !issuer || !cre || !oracle || !vault || !arkiv) return null;
-  const wide = Math.abs(cre.y - feed.y) < 4;
+  const { feed, issuer, push, oracle, vault, ledger } = b;
+  if (!feed || !issuer || !push || !oracle || !vault || !ledger) return null;
+  const wide = Math.abs(push.y - feed.y) < 4;
   if (wide) {
     const y = feed.y + feed.h / 2;
-    const cx = cre.x + cre.w / 2;
+    const cx = push.x + push.w / 2;
     const iy = issuer.y + issuer.h / 2;
     const vx = vault.x + vault.w / 2;
     const nav: Pt[] = [
       [right(feed), y],
-      [cre.x, y],
+      [push.x, y],
     ];
     const status: Pt[] = [
       [right(issuer), iy],
       [cx, iy],
-      [cx, bottom(cre)],
+      [cx, bottom(push)],
     ];
     const report: Pt[] = [
-      [right(cre), y],
+      [right(push), y],
       [oracle.x, y],
     ];
     const price: Pt[] = [
@@ -67,7 +67,7 @@ function geometry(b: Boxes): Geo | null {
     ];
     const sale: Pt[] = [
       [vx, bottom(vault)],
-      [vx, arkiv.y],
+      [vx, ledger.y],
     ];
     return {
       wires: [
@@ -78,28 +78,28 @@ function geometry(b: Boxes): Geo | null {
         { id: "sale", d: roundPath(sale), pts: sale },
       ],
       labels: {
-        nav: { at: [(right(feed) + cre.x) / 2, y - 22], anchor: "center" },
+        nav: { at: [(right(feed) + push.x) / 2, y - 22], anchor: "center" },
         status: { at: [(right(issuer) + cx) / 2, iy - 22], anchor: "center" },
-        report: { at: [(right(cre) + oracle.x) / 2, y - 22], anchor: "center" },
+        report: { at: [(right(push) + oracle.x) / 2, y - 22], anchor: "center" },
         price: { at: [(right(oracle) + vault.x) / 2, y - 22], anchor: "center" },
-        sale: { at: [vx - 16, (bottom(vault) + arkiv.y) / 2], anchor: "right" },
+        sale: { at: [vx - 16, (bottom(vault) + ledger.y) / 2], anchor: "right" },
       },
     };
   }
   const fx = feed.x + feed.w / 2;
   const ix = issuer.x + issuer.w / 2;
-  const x = cre.x + cre.w / 2;
-  const g0 = (Math.max(bottom(feed), bottom(issuer)) + cre.y) / 2;
+  const x = push.x + push.w / 2;
+  const g0 = (Math.max(bottom(feed), bottom(issuer)) + push.y) / 2;
   const nav: Pt[] = [
     [fx, bottom(feed)],
-    [fx, cre.y],
+    [fx, push.y],
   ];
   const status: Pt[] = [
     [ix, bottom(issuer)],
-    [ix, cre.y],
+    [ix, push.y],
   ];
   const report: Pt[] = [
-    [x, bottom(cre)],
+    [x, bottom(push)],
     [x, oracle.y],
   ];
   const price: Pt[] = [
@@ -108,7 +108,7 @@ function geometry(b: Boxes): Geo | null {
   ];
   const sale: Pt[] = [
     [x, bottom(vault)],
-    [x, arkiv.y],
+    [x, ledger.y],
   ];
   return {
     wires: [
@@ -121,16 +121,16 @@ function geometry(b: Boxes): Geo | null {
     labels: {
       nav: { at: [fx, g0], anchor: "center" },
       status: { at: [ix, g0], anchor: "center" },
-      report: { at: [x, (bottom(cre) + oracle.y) / 2], anchor: "center" },
+      report: { at: [x, (bottom(push) + oracle.y) / 2], anchor: "center" },
       price: { at: [x, (bottom(oracle) + vault.y) / 2], anchor: "center" },
-      sale: { at: [x, (bottom(vault) + arkiv.y) / 2], anchor: "center" },
+      sale: { at: [x, (bottom(vault) + ledger.y) / 2], anchor: "center" },
     },
   };
 }
 
 /// Where the price comes from, as a scene: the Chainlink price and the
-/// issuer's status flow into the CRE workflow, one signed report travels to
-/// NavOracle on Arc and on to the vault, and each sale is written to Arkiv.
+/// issuer's status flow into our NAV push, one report travels to NavOracle on
+/// Arc and on to the vault, and each sale is a public Arc transaction.
 /// Loops only while on screen; reduced motion and off screen show the still
 /// frame with every label on its wire.
 export function OracleFlow() {
@@ -156,10 +156,10 @@ export function OracleFlow() {
             <div className="grid grid-cols-2 gap-x-3 gap-y-[72px] lg:grid-cols-[minmax(0,1fr)_104px_minmax(0,1fr)_104px_minmax(0,1fr)_104px_minmax(0,1fr)] lg:grid-rows-[auto_88px_auto] lg:gap-x-0 lg:gap-y-0">
               <NodeCard id="feed" icon={Radio} title="Chainlink price feed" sub="Ethereum" show={show} active={on("feed")} className="lg:col-start-1 lg:row-start-1" />
               <NodeCard id="issuer" icon={BadgeCheck} title="Issuer status" sub="OK or a problem" show={show} enterDelay={0.08} active={on("issuer")} className="lg:col-start-1 lg:row-start-3" />
-              <NodeCard id="cre" icon={Workflow} title="CRE workflow" sub="Signs one report" show={show} enterDelay={0.16} active={on("cre")} pulse={arrived("cre", 1)} className="col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1" />
+              <NodeCard id="push" icon={Workflow} title="NAV push" sub="Our ops wallet writes one report" show={show} enterDelay={0.16} active={on("push")} pulse={arrived("push", 1)} className="col-span-2 lg:col-span-1 lg:col-start-3 lg:row-start-1" />
               <NodeCard id="oracle" icon={Gauge} title="NavOracle" sub="On Arc" show={show} enterDelay={0.24} active={on("oracle")} pulse={arrived("oracle", 2)} className="col-span-2 lg:col-span-1 lg:col-start-5 lg:row-start-1" />
               <NodeCard id="vault" icon={Scale} title="Vault" sub="Prices each sale" show={show} enterDelay={0.32} active={on("vault")} pulse={arrived("vault", 3)} className="col-span-2 lg:col-span-1 lg:col-start-7 lg:row-start-1" />
-              <NodeCard id="arkiv" icon={BookOpen} title="Arkiv" sub="The public book" show={show} enterDelay={0.4} active={on("arkiv")} pulse={arrived("arkiv", 4)} className="col-span-2 lg:col-span-1 lg:col-start-7 lg:row-start-3" />
+              <NodeCard id="ledger" icon={BookOpen} title="Arc transaction" sub="Each sale, public" show={show} enterDelay={0.4} active={on("ledger")} pulse={arrived("ledger", 4)} className="col-span-2 lg:col-span-1 lg:col-start-7 lg:row-start-3" />
             </div>
             {geo && (
               <>

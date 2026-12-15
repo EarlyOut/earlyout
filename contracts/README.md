@@ -20,7 +20,7 @@ Addresses are written to `deployments/arc-testnet.json`; `pnpm sync-addresses` i
 |---|---|
 | FundToken | Stand-in fund share, allowlisted transfers |
 | FundRegistry | Listed funds and pricing terms, max 10 |
-| NavOracle | Chainlink CRE receiver: NAV, timestamp, issuer status; optional workflow pinning |
+| NavOracle | NAV, timestamp and issuer status, written by the ops wallet from Chainlink feeds; optional sender pinning |
 | IssuerStub | Stand-in issuer: queues redemptions, pays NAV after the delay, can be set to failed |
 | ClaimToken | ERC-1155 claims, one id per fund and payout date |
 | ClaimWrapper | deposit, depositAndSell, collect, redeem |

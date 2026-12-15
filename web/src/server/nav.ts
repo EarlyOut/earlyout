@@ -6,8 +6,7 @@ import { arcPublic, opsWallet } from "./arc";
 import { serverEnv } from "./env";
 
 /// Reads a Chainlink NAV feed on Ethereum mainnet plus the issuer status API and
-/// writes the report to NavOracle on Arc. Same report encoding CRE will use, so the
-/// contracts cannot tell the two apart. Used until the CRE forwarder takes over.
+/// writes the report to NavOracle on Arc. The ops wallet is the oracle's forwarder.
 
 const feedAbi = parseAbi([
   "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
@@ -56,7 +55,7 @@ export async function pushNav(issuerFailed: boolean) {
   if (!oracle) throw new Error("NEXT_PUBLIC_NAV_ORACLE is not set");
   const forwarder = await arcPublic.readContract({ address: oracle, abi: oracleAbi, functionName: "forwarder" });
   if (forwarder.toLowerCase() !== wallet.account.address.toLowerCase()) {
-    throw new Error(`Oracle forwarder is ${forwarder}, not the ops wallet. CRE may already own it.`);
+    throw new Error(`Oracle forwarder is ${forwarder}, not the ops wallet. Another writer may own it.`);
   }
   const results = [];
   for (const { fund, feed } of feedMap()) {

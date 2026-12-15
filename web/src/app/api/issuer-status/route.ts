@@ -6,7 +6,7 @@ import { mockIssuerFailed, setMockIssuerFailed } from "@/lib/source/mock";
 
 
 /// GET /api/issuer-status?fund=0x...  ->  {"status":"OK"} | {"status":"FAILED"}
-/// This is the "outside API" the Chainlink CRE workflow reads. In chain mode it
+/// The issuer status the NAV push reads. In chain mode it
 /// reflects IssuerStub.failed() on Arc, so the stand-in issuer has one source of truth.
 export async function GET(req: Request) {
   if (!allow(req, 60)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });

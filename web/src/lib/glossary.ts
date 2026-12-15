@@ -4,7 +4,6 @@
 export const GLOSSARY = {
   NAV: { full: "Net asset value", say: "What one fund unit is worth, published by the fund." },
   USDC: { full: "USD Coin", say: "A dollar stablecoin issued by Circle. Arc uses it for gas too." },
-  CRE: { full: "Chainlink Runtime Environment", say: "Runs our workflow across Chainlink nodes and signs what they agree on." },
   LP: { full: "Liquidity provider", say: "Someone who deposits USDC into the vault and earns the spread." },
   CLO: { full: "Collateralized loan obligation", say: "A pool of corporate loans split into rated slices; AAA is the safest slice." },
   bps: { full: "Basis points", say: "Hundredths of a percent: 100 bps is 1%." },

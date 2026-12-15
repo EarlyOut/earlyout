@@ -27,10 +27,6 @@ build/
 test-results/
 playwright-report/
 
-# CRE build output
-cre/**/binary.wasm
-cre/**/wasm/
-
 # Foundry libraries: run `forge install` in contracts/ (see contracts/README.md)
 contracts/lib/
 
@@ -40,7 +36,6 @@ web/.vercel/
 
 # Foundry broadcast logs (the live deployment record is contracts/deployments/ and projectDocs/studio/)
 contracts/broadcast/
-cre/**/.cre_build_tmp.js
 
 # Local-only areas: personal notes and plans, design-tool notes
 docs/

@@ -44,7 +44,7 @@ contract EndToEndTest is Base {
         (uint256 id, uint256 payout) = wrapper.depositAndSell(address(fundB), 5e17, 0);
         uint256 priceStart = vault.sharePrice();
 
-        // Issuer fails: its status API flips, CRE reports FAILED, trading halts, anyone marks the writedown
+        // Issuer fails: its status API flips, the oracle reports FAILED, trading halts, anyone marks the writedown
         issuer.setFailed(true);
         pushNav(address(fundB), NAV_A, 8, uint64(block.timestamp), 1);
         uint256 nextId = depositHolderB(1e17);

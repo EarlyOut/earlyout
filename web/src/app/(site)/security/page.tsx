@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: C.meta.title };
 const findings: [string, string, string][] = [
   ["M1 fixed", "LP exit before a writedown", "LP flows pause until markImpaired"],
   ["M2 fixed", "A future-dated NAV could freeze a fund", "Reports over 5 minutes ahead are rejected"],
-  ["M3 fixed", "Shared CRE forwarder", "Optional workflow owner and id pinning"],
+  ["M3 fixed", "Shared oracle forwarder", "Optional sender pinning on NavOracle"],
   ["M4 fixed", "Settlement on a bad NAV", "Settle reverts; retry later"],
   ["M5 fixed", "Allowlist skipped on depositAndSell", "Both entry paths enforce it"],
   ["H1 fixed", "LP gain sniping at settlement", "Claim value accrues to the payout date"],
@@ -18,7 +18,7 @@ const findings: [string, string, string][] = [
 
 const trust: [string, string, string][] = [
   ["Ops wallet", "Owns every contract", "Can list funds and set terms"],
-  ["Oracle forwarder", "Ops wallet or CRE", "Can write NAV and issuer status"],
+  ["Oracle forwarder", "Ops wallet", "Can write NAV and issuer status"],
   ["Keeper", "Anyone", "Must call settle at maturity"],
   ["Stand-ins", "Fund, issuer, status API", "The real ones are permissioned"],
 ];

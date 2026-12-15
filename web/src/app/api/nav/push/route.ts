@@ -7,7 +7,7 @@ import { allow } from "@/server/limit";
 const OPS_RESERVE = parseUnits("2", 18); // never spend the ops wallet below this (native USDC, 18dp)
 
 /// POST or GET /api/nav/push: carry the mainnet NAV feed and issuer status to NavOracle on Arc.
-/// Stand-in for the CRE workflow; refuses to run once CRE owns the forwarder.
+/// Writes NAV and issuer status to Arc; refuses to run if the ops wallet is not the forwarder.
 /// It signs on chain, so it fails closed: the Vercel cron bearer or the demo key, nothing else.
 async function run(req: Request) {
   if (!allow(req, 6)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
