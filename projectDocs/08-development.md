@@ -4,11 +4,9 @@
 
 | Tool | Used for | Notes |
 |---|---|---|
-| Node.js 22 (22.10 or later for `pnpm arkiv:query`) | Web app, scripts | CI uses Node 22. Scripts use `--experimental-strip-types` |
+| Node.js 22 | Web app, scripts | CI uses Node 22. Scripts use `--experimental-strip-types` |
 | pnpm | Web app | `packageManager` pins pnpm 12.4.2; CI installs pnpm 10 |
 | Foundry | Contracts | Installs to `~/.foundry/bin`; add it to `PATH` or call it by full path |
-| Bun | CRE workflow dependencies | |
-| CRE CLI | Simulating `nav-bridge` | `curl -sSL https://app.chain.link/cre/install.sh \| bash`, then `cre login` |
 
 ## Machine etiquette
 
@@ -36,7 +34,7 @@ pnpm sync-addresses             # contract addresses and ARC_DEPLOY_BLOCK from .
 pnpm dev
 ```
 
-Reads work with only the public addresses. Selling needs a wallet allowlisted on the fund token and on ClaimToken, holding fund tokens and some USDC for gas (the "Try as judge" button does this through the server's ops wallet, which needs `OPS_PRIVATE_KEY`). The Book needs `ARKIV_WRITER_ADDRESS`; writing to Arkiv needs `ARKIV_WRITER_PRIVATE_KEY`. Remember that every testnet transaction spends from the shared vault and writes to the public Arkiv book the live site reads.
+Reads work with only the public addresses. Selling needs a wallet allowlisted on the fund token and on ClaimToken, holding fund tokens and some USDC for gas (the "Try as judge" button does this through the server's ops wallet, which needs `OPS_PRIVATE_KEY`). The Book reads the Vault's logs from `ARC_DEPLOY_BLOCK`, which `pnpm sync-addresses` fills in. Remember that every testnet transaction spends from the shared vault, and every sale shows on the public Book the live site reads.
 
 ## Contracts
 
@@ -65,9 +63,9 @@ forge build && cd ../web && pnpm check:abi
 Read-only calls against the live deployment are safe, for example:
 
 ```bash
-cast call 0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0 "totalAssets()(uint256)" --rpc-url https://rpc.testnet.arc.io
-cast call 0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0 \
-  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint256,uint256))" \
+cast call 0x76220DFf1528834388A72cF6293C5791E562803b "totalAssets()(uint256)" --rpc-url https://rpc.testnet.arc.io
+cast call 0x76220DFf1528834388A72cF6293C5791E562803b \
+  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint256,uint256,uint16,uint256))" \
   0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F 1000000000000000 --rpc-url https://rpc.testnet.arc.io
 ```
 
@@ -82,7 +80,7 @@ pnpm lint
 pnpm test:unit                  # node --test over test/**/*.test.ts (redesign branch)
 ```
 
-Unit tests (`web/test/`, redesign branch) cover pure helpers only: `bpsSum`, `metrics.ts`, `perUnit.ts`, `fundLogo.ts`. Modules under test must use relative imports (no `@/` alias) so Node can load them.
+Unit tests (`web/test/`, redesign branch) cover pure helpers only: `bpsSum`, `metrics.ts`, `perUnit.ts`, `fundLogo.ts`, and `toBookClaims` in `lib/book.ts` (`test/book.test.ts`). Modules under test must use relative imports (no `@/` alias) so Node can load them.
 
 ### Playwright
 
@@ -108,23 +106,6 @@ With a dev server, use `localhost` rather than `127.0.0.1`: Next 16 dev blocks c
 
 All Playwright runs use mock mode; none sends a testnet transaction.
 
-## CRE workflow
-
-```bash
-cd cre/nav-bridge && bun install && bun run typecheck && cd ..
-cre workflow simulate ./nav-bridge --target staging-settings --limits default --non-interactive --trigger-index 0
-```
-
-Without `--broadcast` the run is a dry run and prints zero transaction hashes. A broadcast run sends real transactions on Arc testnet and needs the oracle pointed at the simulation forwarder first; see [05-oracle-and-cre.md](05-oracle-and-cre.md#simulating).
-
-## Arkiv
-
-```bash
-cd web && pnpm arkiv:query
-```
-
-Reads only; uses the public Rabdi RPC.
-
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on every pull request.
@@ -134,7 +115,7 @@ Reads only; uses the public Rabdi RPC.
 | `contracts` | Install Foundry, `forge install` forge-std and OpenZeppelin v5.7.0, `forge build --sizes`, `forge test -vv` |
 | `web` | pnpm 10, Node 22 with pnpm cache, `pnpm install --frozen-lockfile`, `pnpm check` (lint and typecheck), `pnpm build` with `NEXT_PUBLIC_MODE=mock` |
 
-CI does not run the unit tests, Playwright, `check:abi` or the CRE typecheck.
+CI does not run the unit tests, Playwright or `check:abi`.
 
 ### Local gate
 

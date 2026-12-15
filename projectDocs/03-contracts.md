@@ -11,7 +11,7 @@ Foundry project in `contracts/`. Solidity 0.8.28 (`solc_version` in `foundry.tom
 | `ClaimToken` | 71 | `ERC1155Supply`, `Ownable` |
 | `ClaimWrapper` | 128 | `ERC1155Holder`, `Ownable` |
 | `Vault` | 336 | `ERC4626`, `ERC1155Holder`, `Ownable`, `ReentrancyGuard` |
-| `interfaces/IReceiver` | 9 | `IERC165`; Chainlink's CRE receiver interface |
+| `interfaces/IReceiver` | 9 | `IERC165`; Chainlink's report receiver interface (`onReport`) |
 
 Every `Ownable` contract uses OpenZeppelin's single-step `Ownable`, so `transferOwnership` and `renounceOwnership` are available to the owner (see [10-security.md](10-security.md)).
 
@@ -48,7 +48,7 @@ There is no function to delist a fund.
 
 ## NavOracle
 
-Receives NAV and issuer status reports. Covered in depth in [05-oracle-and-cre.md](05-oracle-and-cre.md).
+Receives NAV and issuer status reports. Covered in depth in [05-oracle.md](05-oracle.md).
 
 | Item | Value |
 |---|---|
@@ -60,8 +60,8 @@ Receives NAV and issuer status reports. Covered in depth in [05-oracle-and-cre.m
 |---|---|---|
 | `onReport(metadata, report)` | forwarder | Decodes `(address fund, uint256 nav, uint8 navDecimals, uint64 updatedAt, uint8 status)`; checks and stores |
 | `setForwarder(address)` | owner | |
-| `setExpectedWorkflowOwner(address)` | owner | Pins reports to a CRE workflow owner |
-| `setExpectedWorkflowId(bytes32)` | owner | Pins reports to one workflow id |
+| `setExpectedWorkflowOwner(address)` | owner | Pins reports to a workflow owner read from the metadata (unused today) |
+| `setExpectedWorkflowId(bytes32)` | owner | Pins reports to one workflow id (unused today) |
 | `getNav(fund)` | view | `(nav, updatedAt, status)`; all zero for an unknown fund |
 | `supportsInterface` | pure | `IReceiver` and `IERC165` |
 
@@ -159,6 +159,19 @@ Events: `ClaimSold(claimId, receiver, amount, usdcPaid, nav, baseBps, utilBps, t
 Errors: `NotBuyable(verdict, reason)`, `BelowMinPayout`, `AboveMaxCost`, `ZeroAmount`, `UnknownClaim`, `NotHeld`, `NotDue`, `AlreadyDue`, `IssuerNotFailed`, `IssuerStillFailed`, `NotImpaired`, `FundNotListed`.
 
 `sell`, `buy` and `settle` are `nonReentrant`.
+
+### Fees
+
+| Item | What it does |
+|---|---|
+| `protocolBps`, `setProtocolFee(uint16)` | Sale fee in bps of claim value, a fifth spread term; owner-only, capped at `MAX_PROTOCOL_BPS = 200` |
+| `performanceBps`, `setPerformanceFee(uint16)` | Earlyout's share of each claim's realised gain; owner-only, capped at `MAX_PERFORMANCE_BPS = 3000` |
+| `treasury`, `setTreasury(address)` | Where both fees go; never zero, never the vault. Starts as the deployer |
+| `performanceFee(cost, target, grossTarget, received)` | Pure: the fee `settle` charges |
+| `SaleFeePaid(claimId, treasury, amount)` | Emitted in `sell` when the sale fee is above zero |
+| `PerformanceFeePaid(claimId, treasury, amount)` | Emitted in `settle` when the performance fee is above zero |
+
+`Quote` gains `protocolBps` and `saleFee` (appended after `capacityLeft`). `Position` gains `grossTarget`, and its `target` is now net of the performance fee. Tests: `test/VaultFees.t.sol`, plus `test_snipingNoLongerPaysWithFees` in `test/VaultAccrual.t.sol`.
 
 ### Verdict order
 
@@ -274,7 +287,8 @@ From `contracts/deployments/arc-testnet.json` (block 71057910) and `contracts/de
 | IssuerStub | `0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe` |
 | ClaimToken | `0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090` |
 | ClaimWrapper | `0xfc7E6ECF94e88E050c73733aC3cf03f831115952` |
-| Vault | `0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0` |
+| Vault | `0x76220DFf1528834388A72cF6293C5791E562803b` |
+| Vault (previous, no fees; settles its open claims) | `0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0` |
 | USDC | `0x3600000000000000000000000000000000000000` |
 
 | Fund token | Address |

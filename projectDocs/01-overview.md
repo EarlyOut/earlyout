@@ -12,8 +12,8 @@ Earlyout sells that wait. A holder files the redemption as usual, but instead of
 |---|---|---|
 | Fund holder | Sells a pending redemption for USDC in one transaction | `/sell` |
 | Liquidity provider (LP) | Deposits USDC into the vault (ERC-4626 shares, symbol `eoUSDC`), earns the spread when claims settle | `/vault` |
-| Platform, distributor or issuer | Brings eligibility: real fund tokens only move between KYC-approved wallets and the platform controls that list. Earlyout brings the liquidity, the price and a public book | `/platforms` (site), the HTTP API, the Arkiv book |
-| Anyone | Reads the public book of open claims on Arkiv, verifies prices against Chainlink and Arc | `/book`, `pnpm arkiv:query` |
+| Platform, distributor or issuer | Brings eligibility: real fund tokens only move between KYC-approved wallets and the platform controls that list. Earlyout brings the liquidity, the price and a public book | `/platforms` (site), the HTTP API, the Book |
+| Anyone | Reads the public book of open claims, verifies prices against Chainlink and Arc | `/book`, `GET /api/book` |
 
 The original spec named distributors and issuers as the customer; the redesign spec (see [11-roadmap.md](11-roadmap.md)) treats all three audiences as first-class.
 
@@ -25,7 +25,7 @@ The original spec named distributors and issuers as the customer; the redesign s
    - the wrapper pulls the fund tokens and files the redemption with the issuer (`IssuerStub.requestRedemption`), which returns the payout date;
    - the wrapper mints an ERC-1155 claim whose id is `keccak256(abi.encode(fund, settleAt))`;
    - the vault re-checks the quote, takes the claim and sends USDC to the seller.
-4. The app posts the transaction hash to `/api/arkiv/sync`, which writes the sale to Arkiv within seconds. The record expires on its own at the payout date.
+4. The sale appears on the public Book (`/book`), which reads the Vault's `ClaimSold` logs on Arc. It drops off once the payout date passes or the Vault no longer holds the claim.
 5. The vault carries the claim at its USDC cost. On or after the payout date anyone can call `Vault.settle(claimId)`: the wrapper collects USDC from the issuer at the current NAV and the vault redeems its claims. The spread becomes LP profit and the share price rises.
 6. If the issuer fails before payout, the oracle reports it, every quote for that fund turns HALT, and anyone can call `markImpaired(fund)` to write the fund's claims down to their recovery value, which moves every LP's share price in one transaction.
 
@@ -58,7 +58,7 @@ The app only offers the four funds with a real wait (`isScheduled` in `web/src/l
 - **Testnet only.** Arc testnet, chain 5042002. Test USDC. Nothing is on mainnet.
 - Live at https://earlyout.vercel.app, deployed from the `main` branch.
 - Contracts were reviewed, tested (63 tests) and deployed through Arc Studio on 6 November 2026. One High finding (LP gain sniping) is open and accepted for the testnet demo. See [10-security.md](10-security.md).
-- The CRE workflow has been simulated with `--broadcast` against Arc testnet; it is not deployed to the CRE network. Between simulations the ops wallet is the oracle's forwarder and the server pushes the same report format.
+- NAV delivery is centralised: the ops wallet is the oracle's forwarder, and `/api/nav/push` writes the Chainlink feeds and the issuer status to NavOracle daily. A decentralised forwarder is on the roadmap.
 - A redesign of the whole web app is in progress on branch `redesign`, and a Buy feature is parked in `stash@{0}`. See [11-roadmap.md](11-roadmap.md).
 
 ## What is real and what is a stand-in
@@ -68,12 +68,10 @@ The app only offers the four funds with a real wait (`isScheduled` in `web/src/l
 | Fund NAVs: Chainlink NAV feeds on Ethereum mainnet, one per fund | Fund tokens (`FundToken`): real ones only transfer between issuer-approved wallets |
 | USDC on Arc (`0x3600000000000000000000000000000000000000`, 6 decimals), also Arc's gas token | The issuer (`IssuerStub`): queues redemptions and pays NAV after the delay; the owner pre-funds it with USDC |
 | All Earlyout contracts, the vault's accounting and verdicts | The issuer status API (`/api/issuer-status`): reflects `IssuerStub.failed()`; in production this would be the issuer's attestation. One status covers every fund |
-| The CRE workflow and its report path (simulated) | The live NAV writer between simulations: the ops wallet via `/api/nav/push` |
-| The Arkiv book (Rabdi testnet) | |
+| The public Book, read from the Vault's logs on Arc | The NAV writer: the ops wallet via `/api/nav/push`, not a decentralised oracle network |
 
 ## Known limits
 
 - Settlement needs someone to call `Vault.settle` after each payout date. There is no keeper process in this repository.
 - LP gain sniping (High, fixed 20 November 2026): claim value now accrues to the payout date. See [10-security.md](10-security.md).
-- The Arkiv block scan (buys, settlements, NAV history) runs once a day, or on demand. Sales are indexed from their receipt within seconds.
 - Ten listings fill FundRegistry's limit of ten.

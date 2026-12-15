@@ -32,8 +32,8 @@ On `redesign`, `next.config.ts` redirects `/how-it-works`, `/distributors`, `/de
 | Route | Title | What it does | Hooks |
 |---|---|---|---|
 | `/sell` | Sell | Fund table with indicative bids, amount input, live quote card (verdict, four terms, payout, minimum received, payout date, capacity), sell button, receipt. "Try as judge" (redesign: "Get test tokens") sets up a visitor wallet | `useFunds`, `useVault`, `useAccountState`, `useQuote`, `useSell`, `useTryAsJudge`, `useWallet` |
-| `/book` | Book | Open claims from Arkiv, filter by fund, links to each Arkiv entity and Arc transaction | `useBook` |
-| `/vault` | Vault | Share price, total assets, idle and deployed USDC, deposit and withdraw, per-fund exposure, positions (from Arkiv) | `useVault`, `useFunds`, `useBook`, `useAccountState`, `useDeposit`, `useWithdraw` |
+| `/book` | Book | Open claims read from Arc, filter by fund, links to each Arc transaction | `useBook` |
+| `/vault` | Vault | Share price, total assets, idle and deployed USDC, deposit and withdraw, per-fund exposure, positions (from the Book) | `useVault`, `useFunds`, `useBook`, `useAccountState`, `useDeposit`, `useWithdraw` |
 | `/status` | Oracle and risk | Per-fund health (NAV age against `maxAge`, exposure against cap, issuer status, impairment), Mark impaired, and Demo controls (demo key field, simulate issuer failure or restore, push NAV) | `useFunds`, `useIssuerFailed`, `useMarkImpaired`, `useSetIssuerFailed`, `usePushNav` |
 
 Planned on `redesign` and listed in `PUBLIC_ROUTES` already, but with no page yet: `/sales` (My sales), `/positions`, `/buy`, `/api-access`.
@@ -53,7 +53,7 @@ flowchart LR
   wallet --> arc[(Arc testnet)]
   chain -->|poll| receipt[/api/receipt/]
   api --> server[server/state.ts multicall] --> arc
-  hooks -->|useBook| book[/api/book/] --> arkiv[(Arkiv)]
+  hooks -->|useBook| book[/api/book/] --> bookserver[server/book.ts ClaimSold logs] --> arc
 ```
 
 ### The `Source` interface
@@ -86,7 +86,7 @@ Key types: `Fund` (address, symbol, name, `nav` 18dp, `navUpdatedAt`, `status` 0
 | Quotes | `Vault.quoteFund` through `/api/quote` | Same integer formula in memory, shorter verdict list |
 | Wallet | Injected wallet via wagmi, on Arc testnet | Fixed fake account, always connected, 250 USDC and 2 units of each fund |
 | Writes | Real transactions | In-memory state change after a short delay, fake hash |
-| Book | Arkiv via `/api/book` | `mockBook()` sample |
+| Book | Arc logs via `/api/book` | `mockBook()` sample |
 | Demo switches | Need `DEMO_TOKEN` | Work without a key |
 
 Mock mode is opt-in only and never a fallback: if chain mode is missing addresses, the app shows `ConfigNotice` rather than switching. Mock state is per server or browser process and resets on reload.
@@ -101,7 +101,7 @@ Mock mode is opt-in only and never a fallback: if chain mode is missing addresse
    - withdraw: `Vault.withdraw(amount, me, me)`;
    - mark impaired: `Vault.markImpaired(fund)`.
 4. `waitReceipt` polls `/api/receipt?hash=` (800 ms rising to 2.5 s, up to 3 minutes). A reverted receipt throws.
-5. After a sale, the `ClaimSold` log is decoded to return `claimId` and `payout`, and `useSell` posts the hash to `/api/arkiv/sync`.
+5. After a sale, the `ClaimSold` log is decoded to return `claimId` and `payout`.
 6. The next state read adds `fresh` so the result shows at once.
 
 ## Hooks
@@ -132,8 +132,11 @@ All are `server-only`.
 | `server/arc.ts` | Arc public client and the ops wallet client (from `OPS_PRIVATE_KEY`) |
 | `server/state.ts` | `readState` (funds and vault, 10 s cache, 5 min last-good fallback), `readQuote` (10 s per fund and amount, amount must be 1 to 1e30), `readAccount` (4 s per wallet), `readAllowance` (only USDC and listed fund tokens, only the vault or wrapper as spender), `readReceipt`, `readIssuerFailed` (5 s cache) |
 | `server/limit.ts` | In-memory rate limit per route and client IP, per server instance |
-| `server/nav.ts` | NAV pusher (see [05-oracle-and-cre.md](05-oracle-and-cre.md)) |
-| `server/arkiv/*` | Arkiv client, schemas, reads and sync (see [06-arkiv.md](06-arkiv.md)) |
+| `server/nav.ts` | NAV pusher (see [05-oracle.md](05-oracle.md)) |
+| `server/logs.ts` | Shared Arc log helpers: `MAX_RANGE` (blocks per `getLogs` call) and `deployBlock` (from `ARC_DEPLOY_BLOCK`) |
+| `server/book.ts` | The Book: scans the Vault's `ClaimSold` logs from `ARC_DEPLOY_BLOCK`, keeps sales whose claim the Vault still holds (`vault.positions(id).amount > 0`) and whose payout date has not passed, builds rows with `toBookClaims` (`lib/book.ts`, tested in `test/book.test.ts`); cached 5 s |
+| `server/sales.ts` | Sales history from Arc logs |
+| `server/holdings.ts` | Holdings from Arc logs |
 
 ## API endpoints
 
@@ -146,11 +149,10 @@ Routes marked "wire" return JSON where every bigint is a string ending in `n` (`
 | `GET /api/account` | 120 | none | `?address=` [`&fresh`] | wire `Account` |
 | `GET /api/account` | 120 | none | `?address=&token=&spender=` | wire `{ allowance }`; 400 for an unsupported token or spender |
 | `GET /api/receipt` | 240 | none | `?hash=<0x + 64 hex>` | `{ status: "pending"|"success"|"reverted", logs: [{ address, data, topics }] }` |
-| `GET /api/book` | 30 | none | | `{ claims, funds, writer, explorer, source }` (see [06-arkiv.md](06-arkiv.md)) |
+| `GET /api/book` | 30 | none | | `{ claims }`, cached 5 s (see `server/book.ts` above) |
 | `GET /api/issuer-status` | 60 | none | optional `?fund=` (echoed) | `{ status: "OK"|"FAILED", fund, source, at }` |
 | `POST /api/issuer-status` | 10 | `x-demo-token` (not needed in mock mode) | `{ "failed": boolean }` | `{ status, hash }` after `IssuerStub.setFailed` confirms |
 | `GET` or `POST /api/nav/push` | 6 | Bearer `CRON_SECRET` or `x-demo-token` | | `{ mode, results: [{ fund, feed, nav, decimals, updatedAt, status, hash }] }`; 503 if the ops wallet is under 2 USDC |
-| `GET` or `POST /api/arkiv/sync` | 12 | none (idempotent, debounced, single flight) | optional `{ "tx": "0x…" }` | `SyncReport`; in mock mode `{ mode: "mock", synced: 0 }` |
 | `POST /api/demo/judge` | 5, plus 20 new wallets per hour per instance | none, or `x-demo-token` equal to `JUDGE_TOKEN` when that is set | `{ "address": "0x…" }` | `{ ok, funds, transactions }`; 403 off Arc testnet, 503 if the ops wallet is low |
 
 Errors are `{ "error": "<one line>" }` with 400, 401, 429, 502 or 503.
@@ -180,12 +182,9 @@ Names only. Copy `web/.env.example` to `web/.env.local`; `pnpm sync-addresses` f
 | `CRON_SECRET` | server secret | no | Bearer token Vercel cron sends to `/api/nav/push` |
 | `FUND_FEEDS` | server | for NAV push | `fund:feed` pairs, comma separated |
 | `ETH_RPC` | server | no | Ethereum mainnet RPC for the pusher |
-| `ARC_DEPLOY_BLOCK` | server | for Arkiv scan | First block the indexer scans |
-| `ARKIV_ACCESS_KEY` | server secret | no | Faster Arkiv RPC access |
-| `ARKIV_WRITER_PRIVATE_KEY` | server secret | for Arkiv writes | Arkiv writer wallet |
-| `ARKIV_WRITER_ADDRESS` | server | for Book reads | Every read filters `ownedBy` this address |
+| `ARC_DEPLOY_BLOCK` | server | for Book, sales and holdings | First block the Arc log scans start from |
 
-Playwright reads `E2E_BASE_URL` and `CI`. The CRE workflow uses `CRE_ETH_PRIVATE_KEY` in `cre/.env`. The deploy script reads the variables listed in [03-contracts.md](03-contracts.md#deploy-script).
+Playwright reads `E2E_BASE_URL` and `CI`. The deploy script reads the variables listed in [03-contracts.md](03-contracts.md#deploy-script).
 
 ## Scripts (`web/package.json`)
 
@@ -197,7 +196,6 @@ Playwright reads `E2E_BASE_URL` and `CI`. The CRE workflow uses `CRE_ETH_PRIVATE
 | `pnpm test:e2e` | Playwright |
 | `pnpm sync-addresses` | Copy deployed addresses into `.env.local` |
 | `pnpm check:abi` | Check every signature in `src/lib/abi.ts` exists in `contracts/out` (run `forge build` first) |
-| `pnpm arkiv:query` | Print open claims from Arkiv |
 | `pnpm impair mark|clear <fund> [fund…]` | Owner tool: `markImpaired` or `clearImpaired` with the ops key from `.env.local` |
 
 ## Security headers

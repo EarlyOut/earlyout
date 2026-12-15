@@ -1,5 +1,7 @@
 # Earlyout build plan
 
+> Note (15 December 2026): Arkiv and the Chainlink CRE workflow described here were removed after the hackathon. Chainlink NAV feeds remain the price source, pushed by the ops wallet.
+
 > Planning document as written on 6 November, before the build. Some details changed while building; the [README](../README.md) describes what shipped.
 
 Phased so the project is submittable after every phase, and every phase ends with a check that must pass before the next starts. Status as of Fri 6 Nov, evening IST.

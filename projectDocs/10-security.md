@@ -10,12 +10,11 @@ Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6
 | Sellers' fund tokens | IssuerStub (queued redemptions) |
 | Redemption USDC | IssuerStub until settlement, then ClaimWrapper until redeemed |
 | Price and halt signals | NavOracle |
-| The public book | Arkiv entities owned by the writer wallet |
-| Operational keys | Ops wallet, Arkiv writer, demo and cron tokens on the server |
+| Operational keys | Ops wallet, demo and cron tokens on the server |
 
 | Actor | Can |
 |---|---|
-| Anyone | Quote; call `settle`, `collect`, `markImpaired` (when FAILED), `/api/arkiv/sync`, read routes, `/api/demo/judge` (open by default) |
+| Anyone | Quote; call `settle`, `collect`, `markImpaired` (when FAILED), read routes, `/api/demo/judge` (open by default) |
 | Allowlisted holder | `deposit`, `depositAndSell`, receive claim transfers, `buy` |
 | LP | ERC-4626 `deposit`, `mint`, `withdraw`, `redeem` (subject to the LP lock and the idle cap) |
 | Oracle forwarder (ops wallet today) | Write any NAV and status |
@@ -27,7 +26,7 @@ Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6
 | Threat | Mitigation in code | Residual risk |
 |---|---|---|
 | Wrong or manipulated NAV | Forwarder-only writes; older reports rejected; reports more than 5 minutes ahead rejected; optional workflow owner and id pinning; vault halts on NAV older than `maxAge` or zero | The forwarder is a single hot key today and can write any value |
-| Another CRE workflow writing our funds | `setExpectedWorkflowOwner` / `setExpectedWorkflowId` | Pinning is off; must be set before using the deployed forwarder |
+| Another sender on a shared forwarder writing our funds | `setExpectedWorkflowOwner` / `setExpectedWorkflowId` | Pinning is off and unused while the ops wallet is the forwarder; it must be set before any move to a shared forwarder |
 | Selling into a failed fund | HALT on FAILED status; `markImpaired` writes down for every LP at once | Gap between the issuer failing and the report landing |
 | LP exiting before a writedown, or entering before a recovery | LP lock states 1 and 2 (`maxDeposit`, `maxMint`, `maxWithdraw`, `maxRedeem`) | None known |
 | LP gain sniping at settlement | Claim value accrues linearly to the payout date inside `totalAssets()` (fixed High, below) | NAV drift between purchase and payout still lands at settlement |
@@ -37,7 +36,7 @@ Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6
 | Share inflation (donation) attack | Decimals offset 6 | Deployer's seed shares are withdrawable |
 | Settling on a bad NAV | IssuerStub reverts on FAILED, zero or stale NAV before consuming the redemption | `collect` is permissionless: the first caller after the payout date fixes the NAV used |
 | Ineligible holders | Allowlists on FundToken and ClaimToken for every non-mint, non-burn transfer; ClaimWrapper requires the caller to be on the claim allowlist | `redeem` skips the allowlist on purpose so a removed holder can still exit |
-| Forged Book entries | Every read filters `ownedBy(writer)` | Anyone can still write under the schema name; unfiltered readers would see them |
+| Forged Book entries | The Book is built only from the configured Vault's `ClaimSold` logs and its on-chain `positions` | None known |
 | API abuse | Per-route, per-IP rate limits; `readAllowance` only for known tokens and spenders; quote amounts clamped; errors trimmed with RPC URLs removed | Limits are in-memory per instance |
 | Draining the ops wallet | Demo routes keep a 2 USDC reserve; judge setups capped at 20 wallets per hour per instance; Arc testnet only | `/api/demo/judge` is open unless `JUDGE_TOKEN` is set |
 | Leaving the demo halted | Issuer switch and NAV push fail closed without `DEMO_TOKEN` (or `CRON_SECRET` for the push); constant-time comparisons | Token holders can halt the demo |
@@ -58,7 +57,7 @@ Fix (20 November 2026, review option 1): each position carries a value that rise
 |---|---|---|
 | M1 | LPs could exit between a FAILED report and `markImpaired`, or enter between a recovery report and `clearImpaired` | LP lock via the four `max*` functions |
 | M2 | A future-dated NAV report froze a fund and underflowed the staleness check | `MAX_FUTURE_DRIFT` (5 minutes) in NavOracle; vault never subtracts blindly |
-| M3 | NavOracle trusted the forwarder address alone, though the CRE forwarder is shared | Optional workflow owner and id pinning from forwarder metadata |
+| M3 | NavOracle trusted the forwarder address alone, though a shared forwarder can carry reports from many senders | Optional workflow owner and id pinning from forwarder metadata |
 | M4 | Settlement could lock in a missing, stale or FAILED NAV irreversibly | IssuerStub `settle` reverts first (`NoNav`, `NavStale`, `OracleReportsFailure`) and stays retryable |
 | M5 | `depositAndSell` skipped the claim allowlist; `deposit` could mint an untransferable claim | `_deposit` requires the caller on the ClaimToken allowlist |
 
@@ -83,10 +82,18 @@ Fix (20 November 2026, review option 1): each position carries a value that rise
 1. The ops wallet is honest and its key is safe. It owns every contract and is the oracle forwarder, so it can set any price, halt or un-halt any fund, change terms and allowlists, and mint stand-in fund tokens.
 2. The stand-in issuer holds enough USDC to pay redemptions.
 3. Someone calls `settle` after each payout date.
-4. The Next.js server keeps `OPS_PRIVATE_KEY`, `ARKIV_WRITER_PRIVATE_KEY`, `DEMO_TOKEN` and `CRON_SECRET` secret.
+4. The Next.js server keeps `OPS_PRIVATE_KEY`, `DEMO_TOKEN` and `CRON_SECRET` secret.
 5. Chainlink's mainnet NAV feeds are correct, and the server reads them from an honest Ethereum RPC.
 
 Added for the Circle integrations: the ops wallet can point the USYC sleeve at any vault (`setVault`), so it is trusted with the sleeve's USYC as it is with the rest. A vault counts the sleeve only while the sleeve points back at it, so a repointed sleeve is never counted twice. If a redemption pays less than asked (a Teller fee), the vault pulls again, up to four times, and reverts with `SleeveShort` rather than underpay. The Teller's deposit price is about 0.01% below its redemption price, so each sweep costs that much once; the vault values USYC at the Teller's price, which steps once a day by about a day of Treasury yield. The payout router holds nothing between transactions and checks the seller's eligibility itself. The Circle API key stays on the server; the execute route only builds calls to Earlyout's own contracts, USDC and listed fund tokens, and every call still needs the user's PIN.
+
+## Fees
+
+- Both fee rates are owner-set within caps fixed in code (sale fee at most 200 bps, performance fee at most 30%). A change applies only to later sales.
+- The treasury can never be the vault itself, so paying a fee can never inflate the share price.
+- The vault accrues each claim net of the performance fee, so the share price never counts Earlyout's share. `test_snipingNoLongerPaysWithFees` repeats the High finding's attack with fees on: the attacker still makes at most 1 USDC.
+- The sale fee is not refunded if a fund is later impaired; liquidity providers carry that loss, as they do the claim's cost.
+- The fee values are testnet settings. The fee code is unaudited.
 
 ## Before mainnet
 
@@ -96,7 +103,7 @@ From the review, the README and the code:
 - [ ] Independent audit of the contracts.
 - [ ] Replace `IssuerStub` with the real issuer's redemption path, and `FundToken` with real fund tokens; confirm their decimals (the maths assumes 18).
 - [ ] Replace the issuer status API with the issuer's own attestation.
-- [ ] Deploy the CRE workflow to the CRE network, set `expectedWorkflowOwner` and `expectedWorkflowId`, then point the forwarder at the deployed KeystoneForwarder. Retire the server pusher.
+- [ ] Move NAV delivery from the ops wallet to a decentralised oracle forwarder. If that forwarder is shared, set `expectedWorkflowOwner` and `expectedWorkflowId` first. Retire the server pusher.
 - [ ] Move ownership to a multisig behind a timelock; switch to `Ownable2Step` and disable renounce.
 - [ ] Snapshot `recoveryBps` at impairment time.
 - [ ] Seed the vault with shares sent to a dead address.

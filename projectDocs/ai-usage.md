@@ -1,5 +1,7 @@
 # How we used AI
 
+> Note (15 December 2026): Arkiv and the Chainlink CRE workflow described here were removed after the hackathon. Chainlink NAV feeds remain the price source, pushed by the ops wallet.
+
 ETHGlobal's rules ask every team to say where and how AI tools were used, by file, and to include the prompts and planning artifacts. This is that record. All work started at ETHGlobal Mumbai 2026; no code was copied from earlier projects.
 
 ## Tools

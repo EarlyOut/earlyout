@@ -4,7 +4,7 @@ Three things are in flight or waiting: the web redesign (in progress on branch `
 
 ## Web redesign
 
-Spec: `docs/superpowers/specs/2026-11-12-redesign-design.md`. Plan: `docs/superpowers/plans/2026-11-12-redesign.md` (21 tasks in six stages, plus task 6b and Amendment A). Scope is the whole `web/` app; contracts and the CRE workflow are out of scope, and the data layer stays.
+Spec: `docs/superpowers/specs/2026-11-12-redesign-design.md`. Plan: `docs/superpowers/plans/2026-11-12-redesign.md` (21 tasks in six stages, plus task 6b and Amendment A). Scope is the whole `web/` app; contracts and the oracle are out of scope, and the data layer stays.
 
 ### Why
 
@@ -44,7 +44,7 @@ A top bar carries a contextual market strip and the wallet button; on phones the
 
 New screens:
 
-- **My sales**: the connected wallet's sales history, from a new read-only server read of `ClaimSold` logs filtered by the indexed `receiver`, joined with Arkiv where a record still exists.
+- **My sales**: the connected wallet's sales history, from a read-only server read of `ClaimSold` logs on Arc filtered by the indexed `receiver` (`web/src/server/sales.ts`).
 - **Positions**: the LP view of the vault's claims (cost, expected value, spread earned, payout date) and totals.
 - **Buy a claim**: see below.
 - **API and keys**: endpoint overview, example request and response, and a "Request access" mailto to a placeholder address (`PLATFORM_CONTACT_EMAIL`). No sign-in or key storage.
@@ -59,28 +59,27 @@ Work happens on branch `redesign`, uncommitted, with commits only after owner ap
 
 ## Buy (parked)
 
-`stash@{0}` on branch `feat/buy`, "buy: Vault.buy sheet, holdings and redeem, arkiv buy sync (parked, not for main)", based on commit `a30b836`. It adds:
+`stash@{0}` on branch `feat/buy` (parked, not for main), based on commit `a30b836`. It adds:
 
 - `ClaimPosition` and `Holding` types; `claimPosition`, `buy`, `holdings` and `redeem` on the `Source` interface, in both chain and mock sources;
-- `GET /api/claim?id=&amount=` (what the vault holds in a claim and the buyer's price) and `GET /api/holdings?address=` (claims a wallet holds, from claim ids the Arkiv book knows, checked on chain);
+- `GET /api/claim?id=&amount=` (what the vault holds in a claim and the buyer's price) and `GET /api/holdings?address=` (claims a wallet holds, checked on chain; it got claim ids from the old public book, which has since been removed, so a revival should use the Arc-log holdings read in `web/src/server/holdings.ts`);
 - `BuySheet.tsx` on the Book screen;
-- `syncTx` in the Arkiv indexer: indexes `ClaimBought` from the receipt, and marks a claim `bought` only once the vault no longer holds any of it (`Vault.positions`).
+- a sync step for the old public book that recorded `ClaimBought`. That book is gone, so this part is obsolete: the Book now drops a claim once the vault no longer holds any of it (`Vault.positions`).
 
 The contracts already support it: `Vault.buy(claimId, amount, maxCost)` at `buyPrice` (NAV minus time and credit), and `ClaimWrapper.redeem` after payout.
 
-The redesign revives it as **whole claims only**: a buy takes an entire claim, so the Arkiv record flips from open to bought cleanly and Open claims, Positions and the hero never overstate what the vault holds. The UI moves to `/buy` with a "Your claims" list and a redeem action after payout. The stash branched before four newer commits on `main` (including "offer jaaa and uscc for sale"), so it needs conflict resolution. An accidental 0.001 ACRED buy happened during development and some open Arkiv claims needed manual handling; development stays in mock mode, and every real testnet buy or redeem needs the owner's explicit yes.
+The redesign revives it as **whole claims only**: a buy takes an entire claim, so the claim leaves Open claims cleanly and Open claims, Positions and the hero never overstate what the vault holds. The UI moves to `/buy` with a "Your claims" list and a redeem action after payout. The stash branched before four newer commits on `main` (including "offer jaaa and uscc for sale"), so it needs conflict resolution. An accidental 0.001 ACRED buy happened during development; development stays in mock mode, and every real testnet buy or redeem needs the owner's explicit yes.
 
 ## Other planned or open work
 
 | Item | Source |
 |---|---|
 | Linear accrual of claim value in `totalAssets()` (fixes the open High) | Security review |
-| Deploy the CRE workflow to the CRE network with workflow pinning | `cre/README.md`, README |
+| Move NAV delivery from the ops wallet to a decentralised oracle forwarder | [05-oracle.md](05-oracle.md) |
 | A keeper that settles claims at maturity | README "Honest limits" |
-| A fifth Arkiv schema for bids | Original spec (never built) |
 | Platform API keys, sign-in and rate limits | Redesign non-goal for now |
 | Issuer logo permissions, a real platform contact address | Redesign open items |
 
 ## Mainnet requirements
 
-The full checklist is in [10-security.md](10-security.md#before-mainnet). In short: fix LP gain sniping, get an independent audit, replace the stand-in issuer, fund tokens and status API with real ones, move the oracle to a pinned CRE workflow, put ownership behind a multisig and timelock, automate settlement and alerting, and remove the testnet demo routes. The contracts and deploy script are chain-agnostic; a mainnet deployment is the same script against a different RPC once those are done.
+The full checklist is in [10-security.md](10-security.md#before-mainnet). In short: fix LP gain sniping, get an independent audit, replace the stand-in issuer, fund tokens and status API with real ones, move NAV delivery from the ops wallet to a decentralised oracle forwarder, put ownership behind a multisig and timelock, automate settlement and alerting, and remove the testnet demo routes. The contracts and deploy script are chain-agnostic; a mainnet deployment is the same script against a different RPC once those are done.

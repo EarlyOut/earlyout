@@ -27,6 +27,12 @@ Notes:
 - Each term is clamped to `uint16` (65,535 bps) by `_toBps`. If the total reaches 10,000 bps the payout is zero and the verdict is REFUSE ("Spread too wide").
 - The spread terms do not depend on the sale amount, except through the vault-usage term after the sale lands.
 
+## Earlyout's fees
+
+- **Sale fee (`protocolBps`, 50 on testnet).** A fifth spread term the seller pays: `spread = base + util + time + credit + protocolBps`, `payout = value * (10000 - spread) / 10000`, `saleFee = value * protocolBps / 10000`. The fee goes to `treasury` in the sale transaction. The claim's cost is `payout + saleFee`, because both leave the pool's cash, so liquidity providers earn the four terms exactly as before. The cap and cash checks cover `payout + saleFee`.
+- **Performance fee (`performanceBps`, 1000 on testnet).** At sale the position records `grossTarget` (the claim at the purchase NAV) and accrues toward the net `target = grossTarget - gain * performanceBps / 10000`, where `gain = grossTarget - cost`. At `settle`, `fee = (received - cost) * (grossTarget - target) / (grossTarget - cost)`, zero on a loss or when the fund is impaired. NAV drift between sale and payout is split in the same ratio. Sales into one claim at different rates blend through `grossTarget` and `target`.
+- Caps fixed in code: `MAX_PROTOCOL_BPS = 200`, `MAX_PERFORMANCE_BPS = 3000`. A rate change applies to later sales only.
+
 ## Decimals
 
 | Quantity | Decimals | Notes |
