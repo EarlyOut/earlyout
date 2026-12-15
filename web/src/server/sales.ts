@@ -10,6 +10,23 @@ const claimSold = parseAbiItem(
   "event ClaimSold(uint256 indexed claimId, address indexed receiver, uint256 amount, uint256 usdcPaid, uint256 nav, uint16 baseBps, uint16 utilBps, uint16 timeBps, uint16 creditBps)",
 );
 type SoldLog = Awaited<ReturnType<typeof arcPublic.getLogs<typeof claimSold>>>[number];
+const saleFeePaid = parseAbiItem("event SaleFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount)");
+
+const feeCache = new Map<string, Promise<bigint>>();
+/// The Earlyout sale fee paid in the same transaction as a sale, or 0.
+function saleFeeOf(l: SoldLog): Promise<bigint> {
+  const key = `${l.transactionHash}:${l.args.claimId}`;
+  let p = feeCache.get(key);
+  if (!p) {
+    p = arcPublic
+      .getLogs({ address: vault(), event: saleFeePaid, args: { claimId: l.args.claimId }, fromBlock: l.blockNumber, toBlock: l.blockNumber })
+      .then((fees) => fees.filter((f) => f.transactionHash === l.transactionHash).reduce((a, f) => a + f.args.amount!, 0n));
+    if (feeCache.size > 2000) feeCache.clear();
+    feeCache.set(key, p);
+    p.catch(() => feeCache.delete(key));
+  }
+  return p;
+}
 
 let sold: ReturnType<typeof createScanner<SoldLog>> | null = null;
 /// One scanner per server instance: a wallet's first visit reads from the
@@ -73,9 +90,11 @@ export async function readSales(receiver: Address): Promise<SaleRow[]> {
   const rows = await Promise.all(
     logs.map(async (l) => {
       const a = l.args;
-      const [claim, blockTime] = await Promise.all([claimInfo(a.claimId!), timeOf(l.blockNumber)]);
+      const [claim, blockTime, fee] = await Promise.all([claimInfo(a.claimId!), timeOf(l.blockNumber), saleFeeOf(l)]);
+      const value = (a.amount! * a.nav!) / 10n ** 30n;
+      const protocolBps = value === 0n ? 0 : Number((fee * 10_000n + value / 2n) / value);
       return toSaleRow(
-        { claimId: a.claimId!, amount: a.amount!, usdcPaid: a.usdcPaid!, baseBps: a.baseBps!, utilBps: a.utilBps!, timeBps: a.timeBps!, creditBps: a.creditBps!, txHash: l.transactionHash, blockTime },
+        { claimId: a.claimId!, amount: a.amount!, usdcPaid: a.usdcPaid!, baseBps: a.baseBps!, utilBps: a.utilBps!, timeBps: a.timeBps!, creditBps: a.creditBps!, protocolBps, txHash: l.transactionHash, blockTime },
         claim,
         now,
       );

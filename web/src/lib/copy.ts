@@ -3,11 +3,14 @@
 // one file. Rule: no em or en dashes in any string below.
 
 /// The four parts of the discount, in plain words, in the contract's order.
-export const TERM_LABELS = ["Service fee", "Pool usage", "Waiting time", "Fund risk"] as const;
+export const TERM_LABELS = ["Base rate", "Pool usage", "Waiting time", "Fund risk"] as const;
+/// Earlyout's own sale fee, shown as its own line next to the four terms.
+export const FEE_LABEL = "Earlyout fee";
 
 export const COPY = {
   terms: {
-    base: { label: TERM_LABELS[0], say: "A small fixed fee for the service." },
+    base: { label: TERM_LABELS[0], say: "A small fixed part of the discount. It goes to the cash pool." },
+    fee: { label: FEE_LABEL, say: "Our fee: 0.5% of what your claim is worth, paid to Earlyout." },
     util: { label: TERM_LABELS[1], say: "Goes up a little when the cash pool is busy." },
     time: { label: TERM_LABELS[2], say: "The longer until your fund pays, the bigger this part." },
     credit: { label: TERM_LABELS[3], say: "A fixed charge in case the fund pays late or short." },
@@ -198,6 +201,7 @@ export const COPY = {
     earns: {
       title: "Where your return comes from.",
       lede: "A payout bought at about 6% off is worth the full amount on payout day. That difference is your return.",
+      fees: "Earlyout keeps 10% of each claim's gain when the fund pays out. Your share price only ever counts the other 90%. The 0.5% sale fee is paid by the seller, not by the pool.",
     },
     risks: {
       title: "What can go wrong, and what happens then.",
@@ -392,10 +396,12 @@ export const COPY = {
       fieldNotes: [
         ["verdict", "BUY, REFUSE or HALT. Only a BUY can be sold."],
         ["reason", "Why the answer is REFUSE or HALT, in plain words. Empty on a BUY."],
-        ["baseBps", "Service fee, in basis points (100 bps is 1%)."],
+        ["baseBps", "Base rate, in basis points (100 bps is 1%)."],
         ["utilBps", "Pool usage: rises as more of the pool is in use."],
         ["timeBps", "Waiting time: grows with the days until the fund pays."],
         ["creditBps", "Fund risk: a fixed charge in case the fund pays late or short."],
+        ["protocolBps", "Earlyout fee: our sale fee, paid by the seller, in basis points."],
+        ["saleFee", "The Earlyout fee in USDC, sent to Earlyout in the same transaction."],
         ["payout", "USDC the seller receives now, after the discount."],
         ["settleAt", "When the fund pays the pool, in Unix seconds."],
       ] as const,

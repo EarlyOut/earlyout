@@ -12,7 +12,9 @@ const q: Quote = {
   utilBps: 12,
   timeBps: 398,
   creditBps: 150,
+  protocolBps: 50,
   payout: 1_039_990n,
+  saleFee: 5_564n,
   capacityLeft: 5_000_000n,
   settleAt: 99,
   value: 1_112_890n,
@@ -20,6 +22,8 @@ const q: Quote = {
 
 test("per-unit quote scales money fields and keeps the rest", () => {
   const u = perUnitQuote(q, HERO_PROBE);
+  assert.equal(u.saleFee, 5_564n * 1000n);
+  assert.equal(u.protocolBps, 50);
   assert.equal(HERO_PROBE, 10n ** 15n);
   assert.equal(u.payout, 1_039_990_000n);
   assert.equal(u.value, 1_112_890_000n);

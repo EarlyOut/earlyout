@@ -7,8 +7,8 @@ import { fmtBps } from "@/lib/format";
 import { indicativeBid } from "@/lib/pricing";
 import type { Fund } from "@/lib/types";
 
-export type Params = { baseBps: number; utilBps: number; creditBps: number; volBps: number };
-type Terms = { base: number; util: number; time: number; credit: number; total: number };
+export type Params = { baseBps: number; utilBps: number; creditBps: number; volBps: number; protocolBps?: number };
+type Terms = { base: number; util: number; time: number; credit: number; fee: number; total: number };
 
 const DAY = 86400;
 const MAX_DAYS = 180;
@@ -36,8 +36,9 @@ export function termsAt(days: number, p: Params): Terms {
     volBps: p.volBps,
     creditBps: p.creditBps,
   };
-  const { spreadBps } = indicativeBid(fund, 0, { baseBps: p.baseBps, utilBps: p.utilBps });
-  return { base: p.baseBps, util: p.utilBps, time: spreadBps - p.baseBps - p.utilBps - p.creditBps, credit: p.creditBps, total: spreadBps };
+  const fee = p.protocolBps ?? 0;
+  const { spreadBps } = indicativeBid(fund, 0, { baseBps: p.baseBps, utilBps: p.utilBps, protocolBps: fee });
+  return { base: p.baseBps, util: p.utilBps, time: spreadBps - p.baseBps - p.utilBps - p.creditBps - fee, credit: p.creditBps, fee, total: spreadBps };
 }
 
 /// Spread by days to payout. The curve draws in once when first seen; the

@@ -5,19 +5,19 @@ import { FundMark } from "../brand/FundMark";
 import { termsAt } from "../diagrams/SpreadExplorer";
 import { useBook } from "@/hooks/useBook";
 import { useFunds, useQuote } from "@/hooks/useEarlyout";
-import { COPY, TERM_LABELS } from "@/lib/copy";
+import { COPY, FEE_LABEL, TERM_LABELS } from "@/lib/copy";
 import { fmtBps, fmtDay, fmtDuration, fmtNav, fmtUsdc } from "@/lib/format";
 import { CATALOG, isScheduled, type CatalogFund } from "@/lib/glossary";
 import { HERO_PROBE, perUnitQuote } from "@/lib/perUnit";
-import type { Fund } from "@/lib/types";
+import { bpsSum, type Fund } from "@/lib/types";
 
 const F = COPY.home.funds;
 const P = COPY.home.pricing;
 const DAYS = [7, 30, 90, 180] as const;
 const VIZ = ["var(--color-viz-1)", "var(--color-viz-2)", "var(--color-viz-3)", "var(--color-viz-4)"];
 // The example fund's terms, as on the pricing page: base 0.50%, no pool usage,
-// fund risk 1.50%, and the time term from an 8% volatility.
-const EXAMPLE = { baseBps: 50, utilBps: 0, creditBps: 150, volBps: 800 };
+// fund risk 1.50%, the time term from an 8% volatility, and Earlyout's 0.50% fee.
+const EXAMPLE = { baseBps: 50, utilBps: 0, creditBps: 150, volBps: 800, protocolBps: 50 };
 
 /// The discount by days to payout, from the vault's own formula. The day
 /// picker updates the four parts and what you keep, in place.
@@ -74,6 +74,11 @@ export function DiscountBoard() {
                 <dd data-testid={i === 2 ? "board-time" : undefined}>{fmtBps(bps)}</dd>
               </div>
             ))}
+            <div>
+              <dt>{FEE_LABEL}</dt>
+              <span className="t-bar" aria-hidden />
+              <dd>{fmtBps(t.fee)}</dd>
+            </div>
             <div className="total">
               <dt>{COPY.terms.total}</dt>
               <span aria-hidden />
@@ -237,7 +242,7 @@ function StepQuote() {
   const probe = useQuote(fund?.address, fund ? HERO_PROBE : null).data;
   if (!probe) return <Mini head={["ACRED, 1 unit", "…"]} rows={[["Fund price", "…"], ["Discount", "…"]]} />;
   const q = perUnitQuote(probe, HERO_PROBE);
-  const total = q.baseBps + q.utilBps + q.timeBps + q.creditBps;
+  const total = bpsSum(q);
   return (
     <Mini
       head={["You receive now", fmtUsdc(q.payout)]}

@@ -8,5 +8,5 @@ export const HERO_PROBE = 10n ** 15n;
 /// verdict, reason and dates do not depend on size and are kept as they are.
 export function perUnitQuote(q: Quote, probe: bigint): Quote {
   const k = 10n ** 18n / probe;
-  return { ...q, payout: q.payout * k, value: q.value * k, capacityLeft: q.capacityLeft * k };
+  return { ...q, payout: q.payout * k, saleFee: q.saleFee * k, value: q.value * k, capacityLeft: q.capacityLeft * k };
 }

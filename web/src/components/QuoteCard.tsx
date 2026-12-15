@@ -6,7 +6,7 @@ import { VerdictStamp } from "./ui/VerdictStamp";
 import { SpreadBar } from "./viz/SpreadBar";
 import type { Quote } from "@/lib/types";
 import { bpsSum } from "@/lib/types";
-import { COPY, TERM_LABELS } from "@/lib/copy";
+import { COPY, FEE_LABEL, TERM_LABELS } from "@/lib/copy";
 import { fmtBps, fmtCut, fmtDay, fmtUsdc } from "@/lib/format";
 import { annualisedBps, daysSkipped } from "@/lib/metrics";
 import { useNow } from "@/hooks/useNow";
@@ -68,6 +68,7 @@ export function QuoteCard({ quote, pending, symbol, action }: { quote?: Quote; p
         <TermLine label={TERM_LABELS[1]} value={fmtCut(quote.utilBps)} tone={quote.utilBps > 0 ? "neg" : undefined} />
         <TermLine label={TERM_LABELS[2]} value={fmtCut(quote.timeBps)} tone={quote.timeBps > 0 ? "neg" : undefined} />
         <TermLine label={TERM_LABELS[3]} value={fmtCut(quote.creditBps)} tone={quote.creditBps > 0 ? "neg" : undefined} />
+        {quote.protocolBps > 0 && <TermLine label={FEE_LABEL} value={fmtCut(quote.protocolBps)} tone="neg" />}
         <TermLine label={COPY.terms.total} value={fmtBps(total)} tone="strong" />
         <SpreadBar thin legend={false} className="my-3" bps={[quote.baseBps, quote.utilBps, quote.timeBps, quote.creditBps]} />
         {buy && <TermLine label="Minimum you'll get" value={fmtUsdc(minOut, true)} />}

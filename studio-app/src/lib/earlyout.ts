@@ -30,7 +30,7 @@ export const FUNDS: FundInfo[] = [
 ]
 
 const quoteStruct =
-  'struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint256 payout; uint256 capacityLeft; }'
+  'struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint256 payout; uint256 capacityLeft; uint16 protocolBps; uint256 saleFee; }'
 const termsStruct =
   'struct Terms { bool listed; uint64 settlementDelay; uint64 window; uint64 maxAge; uint16 volBps; uint16 creditBps; uint16 recoveryBps; uint256 exposureCapUsdc; string symbol; }'
 

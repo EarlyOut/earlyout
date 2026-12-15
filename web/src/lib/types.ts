@@ -28,7 +28,9 @@ export type Quote = {
   utilBps: number;
   timeBps: number;
   creditBps: number;
+  protocolBps: number; // Earlyout's sale fee, a fifth term the seller pays
   payout: bigint;
+  saleFee: bigint; // that fee in USDC, 6dp
   capacityLeft: bigint;
   settleAt: number;
   value: bigint; // amount at NAV, 6dp
@@ -43,6 +45,8 @@ export type VaultState = {
   shareDecimals: number;
   baseBps: number; // FundRegistry globals: the vault-wide spread terms
   utilSlopeBps: number;
+  protocolBps: number; // Earlyout's sale fee, set on the Vault
+  performanceBps: number; // Earlyout's share of each claim's gain, set on the Vault
 };
 
 export type Account = {
@@ -110,6 +114,6 @@ export function roundUpToWindow(t: number, window: number) {
   return window === 0 ? t : Math.ceil(t / window) * window;
 }
 
-export function bpsSum(q: Pick<Quote, "baseBps" | "utilBps" | "timeBps" | "creditBps">) {
-  return q.baseBps + q.utilBps + q.timeBps + q.creditBps;
+export function bpsSum(q: Pick<Quote, "baseBps" | "utilBps" | "timeBps" | "creditBps"> & { protocolBps?: number }) {
+  return q.baseBps + q.utilBps + q.timeBps + q.creditBps + (q.protocolBps ?? 0);
 }

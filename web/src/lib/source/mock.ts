@@ -40,6 +40,8 @@ const state = {
   ],
   baseBps: 50,
   utilSlopeBps: 300,
+  protocolBps: 50,
+  performanceBps: 1000,
   issuerFailed: false,
   idle: 100_000_000n,
   totalSupply: 100_000_000n * 10n ** 3n,
@@ -92,9 +94,10 @@ export const mockSource: Source = {
     const assets = totalAssets();
     const utilBps = assets === 0n ? 0 : Number((BigInt(state.utilSlopeBps) * deployed()) / assets);
     const timeBps = Number((BigInt(f.volBps) * sqrt((BigInt(secs) * 10n ** 18n) / BigInt(YEAR))) / 10n ** 9n);
-    const spread = BigInt(state.baseBps + utilBps + timeBps + f.creditBps);
+    const spread = BigInt(state.baseBps + utilBps + timeBps + f.creditBps + state.protocolBps);
     const value = (amount * f.nav) / 10n ** 30n;
     const payout = spread >= BPS ? 0n : (value * (BPS - spread)) / BPS;
+    const saleFee = spread >= BPS ? 0n : (value * BigInt(state.protocolBps)) / BPS;
     const status: 0 | 1 = state.issuerFailed ? 1 : 0;
     let verdict: Verdict = "BUY";
     let reason = "";
@@ -103,8 +106,8 @@ export const mockSource: Source = {
     else if (f.impaired) [verdict, reason] = ["HALT", "Fund is impaired"];
     else if (amount === 0n) [verdict, reason] = ["REFUSE", "Amount is zero"];
     else if (payout === 0n && spread < BPS) [verdict, reason] = ["REFUSE", "Amount too small"];
-    else if (f.deployedUsdc + payout > f.capUsdc) [verdict, reason] = ["REFUSE", "Over the fund cap"];
-    else if (state.idle < payout) [verdict, reason] = ["REFUSE", "Vault short of USDC"];
+    else if (f.deployedUsdc + payout + saleFee > f.capUsdc) [verdict, reason] = ["REFUSE", "Over the fund cap"];
+    else if (state.idle < payout + saleFee) [verdict, reason] = ["REFUSE", "Vault short of USDC"];
     return {
       verdict,
       reason,
@@ -114,7 +117,9 @@ export const mockSource: Source = {
       utilBps,
       timeBps,
       creditBps: f.creditBps,
+      protocolBps: state.protocolBps,
       payout,
+      saleFee,
       capacityLeft: f.capUsdc > f.deployedUsdc ? f.capUsdc - f.deployedUsdc : 0n,
       settleAt,
       value,
@@ -132,6 +137,8 @@ export const mockSource: Source = {
       shareDecimals: 9,
       baseBps: state.baseBps,
       utilSlopeBps: state.utilSlopeBps,
+      protocolBps: state.protocolBps,
+      performanceBps: state.performanceBps,
     };
   },
   async account(address): Promise<Account> {
@@ -161,8 +168,8 @@ export const mockSource: Source = {
     if (state.user.balances[f.address] < amount) throw new Error("Not enough fund tokens");
     state.user.balances[f.address] -= amount;
     state.user.usdc += q.payout;
-    state.idle -= q.payout;
-    f.deployedUsdc += q.payout;
+    state.idle -= q.payout + q.saleFee;
+    f.deployedUsdc += q.payout + q.saleFee;
     const claimId = BigInt(
       keccak256(encodeAbiParameters(parseAbiParameters("address, uint64"), [f.address, BigInt(q.settleAt)])),
     );

@@ -8,7 +8,7 @@ test.describe("Home", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Your redemption, paid today." })).toBeVisible();
     const sheet = hero(page);
     await expect(sheet.getByText("You receive today")).toBeVisible();
-    for (const label of ["Service fee", "Pool usage", "Waiting time", "Fund risk"]) {
+    for (const label of ["Base rate", "Pool usage", "Waiting time", "Fund risk", "Earlyout fee"]) {
       await expect(sheet.getByText(label, { exact: true })).toBeVisible();
     }
     const words = await sheet.getByRole("status").allInnerTexts();
@@ -34,7 +34,7 @@ test.describe("Home", () => {
         for (let x: Element | null = el; x; x = x.parentElement) o *= parseFloat(getComputedStyle(x).opacity);
         return o;
       });
-    for (const l of [sheet.getByText("You receive today"), sheet.getByRole("status"), ...["Service fee", "Pool usage", "Waiting time", "Fund risk"].map((t) => sheet.getByText(t, { exact: true }))]) {
+    for (const l of [sheet.getByText("You receive today"), sheet.getByRole("status"), ...["Base rate", "Pool usage", "Waiting time", "Fund risk", "Earlyout fee"].map((t) => sheet.getByText(t, { exact: true }))]) {
       expect(await seen(l)).toBeGreaterThan(0.99);
     }
     // A section that reveals on scroll is fully there as soon as it is in view.

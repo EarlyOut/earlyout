@@ -30,6 +30,7 @@ export default function Liquidity() {
 
       <Section layout="split" title={C.earns.title} lede={C.earns.lede}>
         <SpreadExplorer baseBps={50} utilBps={0} creditBps={150} volBps={800} />
+        <p className="mt-4 text-[14px] leading-relaxed text-ink-2">{C.earns.fees}</p>
       </Section>
 
       <Section tint title={C.risks.title}>

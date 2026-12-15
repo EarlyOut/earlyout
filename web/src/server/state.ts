@@ -54,7 +54,7 @@ async function read(): Promise<State> {
       }),
     ),
     (async (): Promise<VaultState> => {
-      const [totalAssets, deployed, totalSupply, decimals, idle, baseBps, utilSlopeBps] = await Promise.all([
+      const [totalAssets, deployed, totalSupply, decimals, idle, baseBps, utilSlopeBps, protocolBps, performanceBps] = await Promise.all([
         client.readContract({ address: v, abi: vaultAbi, functionName: "totalAssets" }),
         client.readContract({ address: v, abi: vaultAbi, functionName: "deployedUsdc" }),
         client.readContract({ address: v, abi: vaultAbi, functionName: "totalSupply" }),
@@ -62,9 +62,11 @@ async function read(): Promise<State> {
         client.readContract({ address: USDC_ADDRESS, abi: viemErc20, functionName: "balanceOf", args: [v] }),
         client.readContract({ address: addresses.registry, abi: registryAbi, functionName: "baseBps" }),
         client.readContract({ address: addresses.registry, abi: registryAbi, functionName: "utilSlopeBps" }),
+        client.readContract({ address: v, abi: vaultAbi, functionName: "protocolBps" }),
+        client.readContract({ address: v, abi: vaultAbi, functionName: "performanceBps" }),
       ]);
       const sharePrice = await client.readContract({ address: v, abi: vaultAbi, functionName: "convertToAssets", args: [10n ** BigInt(decimals)] });
-      return { totalAssets, idle, deployed, sharePrice, totalSupply, shareDecimals: decimals, baseBps, utilSlopeBps };
+      return { totalAssets, idle, deployed, sharePrice, totalSupply, shareDecimals: decimals, baseBps, utilSlopeBps, protocolBps, performanceBps };
     })(),
   ]);
   return { funds, vault };
@@ -121,7 +123,9 @@ async function quoteUncached(fund: Address, amount: bigint): Promise<Quote> {
     utilBps: q.utilBps,
     timeBps: q.timeBps,
     creditBps: q.creditBps,
+    protocolBps: q.protocolBps,
     payout: q.payout,
+    saleFee: q.saleFee,
     capacityLeft: q.capacityLeft,
     settleAt: roundUpToWindow(now + t.settlementDelay, t.window),
     value: (amount * q.nav) / 10n ** 30n,

@@ -70,7 +70,7 @@ export default function Docs() {
 
       <Section layout="split" title={C.terminal.title} lede={C.terminal.lede}>
         <Code>{`cast call 0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0 \\
-  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint256,uint256))" \\
+  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint256,uint256,uint16,uint256))" \\
   0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F 1000000000000000 \\
   --rpc-url https://rpc.testnet.arc.io`}</Code>
       </Section>

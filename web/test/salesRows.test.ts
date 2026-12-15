@@ -13,3 +13,10 @@ test("a sale row sums the four terms and reads paid or waiting", () => {
   assert.equal(paid.soldAt, 1000);
   assert.equal(toSaleRow(log, { symbol: "ACRED", settleAt: 100 }, 50).status, "waiting");
 });
+
+test("a sale row adds the Earlyout fee to the spread", () => {
+  const withFee = toSaleRow({ ...log, protocolBps: 50 }, { symbol: "ACRED", settleAt: 100 }, 50);
+  assert.equal(withFee.spreadBps, 705);
+  const noFee = toSaleRow({ ...log, protocolBps: 0 }, { symbol: "ACRED", settleAt: 100 }, 50);
+  assert.equal(noFee.spreadBps, 655);
+});

@@ -3,7 +3,7 @@ import { parseAbi } from "viem";
 /// Exactly the surface the app and indexer use. Verified against
 /// contracts/out after each build; see scripts/check-abi.ts.
 export const quoteStruct =
-  "struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint256 payout; uint256 capacityLeft; }";
+  "struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint256 payout; uint256 capacityLeft; uint16 protocolBps; uint256 saleFee; }";
 
 export const termsStruct =
   "struct Terms { bool listed; uint64 settlementDelay; uint64 window; uint64 maxAge; uint16 volBps; uint16 creditBps; uint16 recoveryBps; uint256 exposureCapUsdc; string symbol; }";
@@ -70,7 +70,7 @@ export const vaultAbi = parseAbi([
   "function quoteFund(address fund, uint256 amount) view returns (Quote)",
   "function sell(uint256 claimId, uint256 amount, uint256 minPayout, address receiver) returns (uint256)",
   "function buyPrice(uint256 claimId, uint256 amount) view returns (uint256)",
-  "function positions(uint256 claimId) view returns (uint256 amount, uint256 cost, uint256 value0, uint256 target, uint256 rate, uint64 t0, uint64 settleAt, bool folded)",
+  "function positions(uint256 claimId) view returns (uint256 amount, uint256 cost, uint256 value0, uint256 target, uint256 rate, uint64 t0, uint64 settleAt, bool folded, uint256 grossTarget)",
   "function fold(address fund, uint256 maxSteps)",
   "function positionValue(uint256 claimId) view returns (uint256)",
   "function sharePrice() view returns (uint256)",
@@ -94,5 +94,10 @@ export const vaultAbi = parseAbi([
   "event ClaimSold(uint256 indexed claimId, address indexed receiver, uint256 amount, uint256 usdcPaid, uint256 nav, uint16 baseBps, uint16 utilBps, uint16 timeBps, uint16 creditBps)",
   "event ClaimBought(uint256 indexed claimId, address indexed buyer, uint256 amount, uint256 usdcCost)",
   "event ClaimSettled(uint256 indexed claimId, uint256 usdcCollected)",
+  "event SaleFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount)",
+  "event PerformanceFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount)",
+  "function protocolBps() view returns (uint16)",
+  "function performanceBps() view returns (uint16)",
+  "function treasury() view returns (address)",
   "event FundImpaired(address indexed fund)",
 ]);

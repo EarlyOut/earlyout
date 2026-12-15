@@ -9,7 +9,7 @@ import { VerdictStamp } from "../ui/VerdictStamp";
 import { useBook } from "@/hooks/useBook";
 import { useFunds, useQuote, useVault } from "@/hooks/useEarlyout";
 import { useNow } from "@/hooks/useNow";
-import { COPY, TERM_LABELS } from "@/lib/copy";
+import { COPY, FEE_LABEL, TERM_LABELS } from "@/lib/copy";
 import { fmtBps, fmtCut, fmtDay, fmtUsdc } from "@/lib/format";
 import { annualisedBps, daysSkipped } from "@/lib/metrics";
 import { HERO_PROBE, perUnitQuote } from "@/lib/perUnit";
@@ -114,6 +114,12 @@ function QuoteCard() {
             <dd>{fmtCut(bps)}</dd>
           </div>
         ))}
+        {q.protocolBps > 0 && (
+          <div>
+            <dt>{FEE_LABEL}</dt>
+            <dd>{fmtCut(q.protocolBps)}</dd>
+          </div>
+        )}
         <div className="total">
           <dt>{COPY.terms.total}</dt>
           <dd>{fmtBps(total)}</dd>

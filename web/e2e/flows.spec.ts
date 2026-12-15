@@ -9,7 +9,7 @@ test.describe("Sell", () => {
     await page.getByLabel(/Amount in/).fill("0.01");
     await expect(page.getByText("BUY", { exact: true })).toBeVisible();
     await expect(page.getByText("You receive now")).toBeVisible();
-    for (const term of ["Service fee", "Pool usage", "Waiting time", "Fund risk"]) {
+    for (const term of ["Base rate", "Pool usage", "Waiting time", "Fund risk", "Earlyout fee"]) {
       await expect(page.getByText(term, { exact: true })).toBeVisible();
     }
 
