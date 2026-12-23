@@ -14,9 +14,9 @@ const C = COPY.docs;
 export const metadata: Metadata = pageMeta({ path: "/docs", ...C.meta });
 
 const proofs: [string, string, string][] = [
-  ["Arc Studio project", "Contracts, security review and the deploy transactions.", STUDIO],
+  ["Arc Studio project", "The first version of the contracts, its security review and deploy transactions.", STUDIO],
   ["Vault on Arc", "The deployed Vault, owned by the ops wallet.", `${ARC_EXPLORER}/address/${contracts[0][1]}`],
-  ["A real sale", "Fund tokens in, claim to the vault, USDC to the seller, one transaction. Made on the previous vault.", `${ARC_EXPLORER}/tx/0x2c6e4e9b9d0254217ddd8ef87013846f9553f489744b78fd1a5cb19892725a28`],
+  ["A real sale", "Fund tokens in, claim to the vault, USDC to the seller, one transaction. The first on this vault, made by us.", `${ARC_EXPLORER}/tx/0x5b867b70b8d370c2868c07307a30cc21c61b5cc62541c88aba3b2cd7609e170b`],
   ["Source code", "Contracts, tests and this site, MIT licence.", REPO],
 ];
 
@@ -64,7 +64,7 @@ export default function Docs() {
         <EndpointList />
         <div className="mt-6">
           <Code>{`curl "${SITE_URL}/api/quote?fund=0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F&amount=1000000000000000"
-# {"verdict":"BUY","reason":"","nav":"…n","baseBps":50,"utilBps":…,"timeBps":…,"creditBps":…,"staleBps":…,"payout":"…n","settleAt":…,"expectedWait":…}
+# {"verdict":"BUY","reason":"","nav":"…n","navUpdatedAt":…,"baseBps":50,"utilBps":…,"timeBps":…,"creditBps":…,"staleBps":…,"protocolBps":50,"payout":"…n","saleFee":"…n","capacityLeft":"…n","settleAt":…,"expectedWait":…,"value":"…n"}
 # Amounts are base units with an n suffix: USDC has 6 decimals, NAV and fund tokens 18.`}</Code>
         </div>
       </Section>
@@ -106,8 +106,7 @@ export default function Docs() {
       <Section layout="split" title={C.run.title}>
         <Code>{`git clone ${REPO}
 cd earlyout/contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git && forge test
-cd ../web && pnpm install && NEXT_PUBLIC_MODE=mock pnpm dev
-cd ../cre && cre workflow simulate ./nav-bridge --target staging-settings`}</Code>
+cd ../web && pnpm install && NEXT_PUBLIC_MODE=mock pnpm dev`}</Code>
       </Section>
 
       <Section tint title={C.glossary.title}>

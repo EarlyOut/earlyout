@@ -234,7 +234,7 @@ export const COPY = {
     ],
     api: { title: "The API at a glance.", lede: "Quote, sell and read the book from your own product.", link: "See the API screen" },
     docsLink: "Read the docs",
-    contact: { title: "Listing a fund takes one registry call.", lede: "Tell us the fund, its settlement delay and window, and its NAV feed. We agree the cap and credit term with you.", cta: "Request access" },
+    contact: { title: "Want your fund listed? Tell us.", lede: "Send us the fund, its settlement delay and window, and its NAV feed. The testnet registry is full at ten funds, so adding one needs a new registry first.", cta: "Request access" },
   },
 
   docs: {
@@ -245,7 +245,7 @@ export const COPY = {
     kicker: "Docs",
     title: "Contracts, APIs and the open claims book.",
     lede: "Everything runs on Arc testnet, chain 5042002. USDC has 6 decimals.",
-    contracts: { title: "Contracts", lede: "Deployed from Arc Studio and owned by the ops wallet." },
+    contracts: { title: "Contracts", lede: "Deployed and owned by our ops wallet. NavOracle and the fund tokens come from the first deployment, made in Arc Studio." },
     api: { title: "HTTP API", lede: "Served by the app. Request and response for each endpoint." },
     oracle: { title: "Oracle reports", lede: "The one report format NavOracle accepts, written by our ops wallet." },
     proofs: { title: "Check it yourself", lede: "Each link opens the contract, transaction, log or project behind a claim on this site." },
@@ -261,13 +261,13 @@ export const COPY = {
     },
     kicker: "Security",
     title: "Reviewed, tested, and plain about what is left.",
-    lede: "The contracts went through Arc Studio's security review and Slither before deployment. This is testnet software and it has not been audited.",
-    review: { title: "All six findings fixed: five medium and one high.", note: "180 Foundry tests pass. The full report is in projectDocs/studio in the repository. Payouts in parts, late claims and the new pricing were added later and had our own review, not Arc Studio's." },
+    lede: "The first version went through Arc Studio's automated security review and Slither. The contracts live now add features that review did not cover. This is testnet software and it has not been audited.",
+    review: { title: "All high and medium findings fixed: one high, five medium.", note: "The full report is in projectDocs/studio in the repository. It also lists low and informational findings, most of them left as they are. Payouts in parts, late claims and the new pricing came later. A separate AI review agent we ran checked those, not Arc Studio and not an auditor." },
     open: {
       title: "Settlement gains go to the LPs who funded them.",
-      body: "Each claim the vault holds gains value a little every day, from the day it is bought to its payout date. Money deposited just before a settlement and withdrawn just after gets no share of that gain. What is left at settlement is any move in NAV since the vault bought the claim, and new deposits pause while a fund the vault holds pays in parts or late.",
+      body: "Each claim the vault holds gains value a little every day, from the day it is bought to its payout date. Money deposited just before a settlement and withdrawn just after gets almost none of that gain. What is left at settlement is any move in NAV since the vault bought the claim, and new deposits pause while a fund the vault holds pays in parts or late.",
     },
-    trust: { title: "What you are trusting today." },
+    trust: { title: "What you are trusting today.", lede: "The live vault has two known gaps. Deposits stay open while a fund it holds is marked down after its issuer failed, and withdrawals stay open while a late payout has not been marked yet. Both are fixed in the code and go live with the next vault." },
     report: { title: "Found something? Tell us.", lede: "Open an issue in the repository. Never post private keys or seed phrases.", cta: "Report an issue" },
   },
 
@@ -312,7 +312,7 @@ export const COPY = {
       { title: "Stand-ins", body: "The fund tokens, the issuer's redemption desk and the issuer status API are stand-ins. Fund names refer to real funds as examples; their NAV comes from Chainlink's public feeds." },
       { title: "No affiliation", body: "Earlyout is not affiliated with, endorsed by or sponsored by Apollo, Securitize, Circle or Chainlink." },
       { title: "Open source", body: "The code is MIT licensed and provided as is, without warranty of any kind." },
-      { title: "Data", body: "Wallet addresses you connect are read from public chains. Sales are public Arc transactions. We do not collect personal data." },
+      { title: "Data", body: "Wallet addresses you connect are read from public chains. Sales are public Arc transactions. We do not ask for your name or email. Our servers see your IP address and use it to limit abuse. A Circle wallet is created with a random id kept in your browser." },
     ],
     realTitle: "What is real, and what stands in.",
     real: [

@@ -172,7 +172,7 @@ export const contracts: [string, string, string][] = [
   ["Vault", "0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA", "ERC-4626 vault over USDC: quote, sell, buy, settle, markImpaired, fees"],
   ["ClaimWrapper", "0x43337BcBeeb178809Af1c019527e9aE7c6A9e866", "deposit, depositAndSell, collect, redeem"],
   ["ClaimPricer", "0xC3f02B115FB2d823E1a36e12b25f1ff1d639F871", "Works out prices, buyer value and markdowns for late funds"],
-  ["UsycSleeve", "0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277", "Holds the vault's idle USDC as USYC, Circle's tokenized Treasury fund"],
+  ["UsycSleeve", "0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277", "Built to hold idle vault USDC as USYC, Circle's tokenized Treasury fund. Empty until Circle allowlists it"],
   ["ClaimToken", "0x5bF07d43470Bf133691431cd66448a82B870b039", "ERC-1155 claims, one id per fund and payout date"],
   ["NavOracle", "0xCd55924a73771d508887905473d93B981ac4A08b", "NAV, time and issuer status, written by the ops wallet"],
   ["FundRegistry", "0x0839ad31271689Ed276A3Ce937BF09B88860332b", "Listed funds and pricing terms"],

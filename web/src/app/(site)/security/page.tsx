@@ -18,7 +18,7 @@ const findings: [string, string, string][] = [
 ];
 
 const trust: [string, string, string][] = [
-  ["Ops wallet", "Owns every contract", "Can list funds and set terms"],
+  ["Ops wallet", "Owns every contract", "Can change prices, terms, fees and approved wallets, and mint stand-in tokens"],
   ["Oracle forwarder", "Ops wallet", "Can write NAV and issuer status"],
   ["Keeper", "Anyone", "Must call settle at maturity, and can mark a late claim down"],
   ["Stand-ins", "Fund, issuer, status API", "The real ones are permissioned"],
@@ -52,7 +52,7 @@ export default function Security() {
       <Section tint layout="split" title={C.open.title}>
         <p className="t-lede max-w-2xl text-ink-2">{C.open.body}</p>
       </Section>
-      <Section layout="split" title={C.trust.title}>
+      <Section layout="split" title={C.trust.title} lede={C.trust.lede}>
         <Rows label="Trust assumptions" rows={trust} />
       </Section>
       <CloseBand title={C.report.title} lede={C.report.lede}>

@@ -25,7 +25,7 @@ export const API_ENDPOINTS: Endpoint[] = [
   {
     method: "GET",
     path: "/api/receipt",
-    purpose: "Status and decoded logs of a transaction the wallet sent.",
+    purpose: "Status and raw logs of a transaction on Arc.",
     example: "/api/receipt?hash=0x…",
   },
   {

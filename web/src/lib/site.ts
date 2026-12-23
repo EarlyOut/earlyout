@@ -12,8 +12,8 @@ export const SITE_DESCRIPTION =
 /// Set NEXT_PUBLIC_TESTNET=false at mainnet.
 export const TESTNET = process.env.NEXT_PUBLIC_TESTNET !== "false";
 
-// PLACEHOLDER: owner to replace before launch.
-export const PLATFORM_CONTACT_EMAIL = "platforms@example.com";
+/// Where "Request access" emails go.
+export const PLATFORM_CONTACT_EMAIL = "earlyouthq@gmail.com";
 
 /// Circle's public faucet, which serves test USDC on Arc testnet.
 export const ARC_USDC_FAUCET_URL = "https://faucet.circle.com";
