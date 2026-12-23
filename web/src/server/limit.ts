@@ -1,4 +1,5 @@
 import "server-only";
+import { clientIp } from "@/server/clientIp";
 
 /// Small in-memory guards for the public read routes. Per server instance,
 /// which is enough to stop one client from turning our API into an RPC hose.
@@ -8,7 +9,7 @@ const hits = new Map<string, { windowStart: number; count: number }>();
 /// At most `max` requests per `windowMs` per client IP, counted per route: a
 /// visitor browsing the app must not use up the budget of the sync after a sale.
 export function allow(req: Request, max = 60, windowMs = 60_000): boolean {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
+  const ip = clientIp(req.headers);
   let route = "";
   try {
     route = new URL(req.url).pathname;
