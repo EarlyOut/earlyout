@@ -5,12 +5,13 @@ import { SaleFlow } from "@/components/diagrams/SaleFlow";
 import { TermLine, TermSheet } from "@/components/ui/TermSheet";
 import { VerdictStamp } from "@/components/ui/VerdictStamp";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 import { fmtBps } from "@/lib/format";
 import { exampleTerms } from "@/lib/pricing";
 
 const C = COPY.holders;
 
-export const metadata: Metadata = { title: C.meta.title };
+export const metadata: Metadata = pageMeta({ path: "/holders", ...C.meta });
 
 const T = COPY.terms;
 const X = exampleTerms(90);

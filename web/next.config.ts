@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SITE_URL } from "./src/lib/site";
 
 const nextConfig: NextConfig = {
   // Every screen is live chain data; nothing here benefits from prerender caching.
@@ -6,7 +7,15 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   async redirects() {
+    // One address for people and search engines. The API still answers on the old one.
+    const toMain = ["www.earlyout.app", "earlyout.vercel.app"].map((value) => ({
+      source: "/:path((?!api/).*)",
+      has: [{ type: "host" as const, value }],
+      destination: `${SITE_URL}/:path`,
+      permanent: true,
+    }));
     return [
+      ...toMain,
       { source: "/how-it-works", destination: "/holders", permanent: true },
       { source: "/distributors", destination: "/platforms", permanent: true },
       { source: "/developers", destination: "/docs", permanent: true },

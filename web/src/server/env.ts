@@ -1,4 +1,5 @@
 import "server-only";
+import { ARC_RPC } from "@/lib/site";
 import { timingSafeEqual } from "node:crypto";
 import { isAddress, isHex } from "viem";
 
@@ -17,7 +18,7 @@ function optionalKey(name: string) {
 
 export const serverEnv = {
   mode: process.env.NEXT_PUBLIC_MODE === "mock" ? ("mock" as const) : ("chain" as const),
-  arcRpc: process.env.ARC_RPC ?? process.env.NEXT_PUBLIC_ARC_RPC ?? "https://rpc.testnet.arc.io",
+  arcRpc: process.env.ARC_RPC ?? process.env.NEXT_PUBLIC_ARC_RPC ?? ARC_RPC,
   issuer: optionalAddress("NEXT_PUBLIC_ISSUER_STUB"),
   opsKey: optionalKey("OPS_PRIVATE_KEY"),
   demoToken: process.env.DEMO_TOKEN,

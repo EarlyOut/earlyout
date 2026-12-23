@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/AppHeader";
 import { ApiScreen } from "@/components/app/ApiScreen";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 
 const C = COPY.app.api;
 
-export const metadata: Metadata = { title: C.title };
+export const metadata: Metadata = pageMeta({ path: "/api-access", title: C.title, description: C.description });
 
 export default function Page() {
   return (

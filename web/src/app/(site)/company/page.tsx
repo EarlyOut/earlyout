@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
-import { LINKEDIN, REPO, STUDIO } from "@/components/site/links";
+import { LINKEDIN, REPO, STUDIO } from "@/lib/site";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 
 const C = COPY.company;
 
-export const metadata: Metadata = { title: C.meta.title };
+export const metadata: Metadata = pageMeta({ path: "/company", ...C.meta });
 
 export default function Company() {
   return (

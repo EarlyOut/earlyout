@@ -1,13 +1,14 @@
 import { defineChain } from "viem";
 import { createConfig, http } from "wagmi";
 import { injected } from "wagmi/connectors";
+import { ARC_EXPLORER, ARC_RPC } from "@/lib/site";
 
 export const arcTestnet = defineChain({
   id: 5042002,
   name: "Arc Testnet",
   nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
-  rpcUrls: { default: { http: [process.env.NEXT_PUBLIC_ARC_RPC ?? "https://rpc.testnet.arc.io"] } },
-  blockExplorers: { default: { name: "Arc Explorer", url: "https://explorer.testnet.arc.io" } },
+  rpcUrls: { default: { http: [process.env.NEXT_PUBLIC_ARC_RPC ?? ARC_RPC] } },
+  blockExplorers: { default: { name: "Arc Explorer", url: ARC_EXPLORER } },
   contracts: { multicall3: { address: "0xcA11bde05977b3631167028862bE2a173976CA11" } },
   testnet: true,
 });

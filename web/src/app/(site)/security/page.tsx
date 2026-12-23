@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
-import { REPO } from "@/components/site/links";
+import { REPO } from "@/lib/site";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 
 const C = COPY.security;
 
-export const metadata: Metadata = { title: C.meta.title };
+export const metadata: Metadata = pageMeta({ path: "/security", ...C.meta });
 
 const findings: [string, string, string][] = [
   ["M1 fixed", "LP exit before a writedown", "LP flows pause until markImpaired"],

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { PageHeader, Section } from "@/components/site/blocks";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 
 const C = COPY.legal;
 
-export const metadata: Metadata = { title: C.meta.title };
+export const metadata: Metadata = pageMeta({ path: "/legal", ...C.meta });
 
 export default function Legal() {
   return (

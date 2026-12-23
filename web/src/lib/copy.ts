@@ -154,7 +154,10 @@ export const COPY = {
   },
 
   holders: {
-    meta: { title: "For holders" },
+    meta: {
+      title: "Sell a fund redemption early",
+      description: "Waiting weeks for a tokenized fund to pay you out? See how to sell the pending redemption for USDC today, what it costs and why. Live on Arc testnet.",
+    },
     kicker: "For holders",
     title: "Sell the wait, keep the value.",
     lede: "Get cash today for a fund payout you are still waiting on. You see the price, the discount and the answer before you confirm.",
@@ -180,7 +183,10 @@ export const COPY = {
   },
 
   liquidity: {
-    meta: { title: "For liquidity providers" },
+    meta: {
+      title: "Earn from early fund redemptions",
+      description: "Add USDC to the pool that buys pending fund redemptions at a discount. See how the pool earns, what can go wrong and how to take money out.",
+    },
     kicker: "For liquidity providers",
     title: "Earn a return on every early exit.",
     lede: "Put USDC in the pool. It buys fund payouts at a discount and collects when each fund pays.",
@@ -213,7 +219,10 @@ export const COPY = {
   },
 
   platforms: {
-    meta: { title: "For platforms" },
+    meta: {
+      title: "Early redemptions for your platform",
+      description: "Give your users an early way out of tokenized funds. Quote and sell pending redemptions for USDC with a simple API and open-source contracts.",
+    },
     kicker: "For platforms and distributors",
     title: "Give your clients an exit between windows.",
     lede: "Fund tokens move only between wallets you approve. You keep the eligibility rules. Earlyout brings the liquidity.",
@@ -229,7 +238,10 @@ export const COPY = {
   },
 
   docs: {
-    meta: { title: "Docs" },
+    meta: {
+      title: "Docs: contracts and quote API",
+      description: "Contract addresses, the quote API and working code for selling and buying pending fund redemptions with Earlyout on Arc testnet.",
+    },
     kicker: "Docs",
     title: "Contracts, APIs and the open claims book.",
     lede: "Everything runs on Arc testnet, chain 5042002. USDC has 6 decimals.",
@@ -243,7 +255,10 @@ export const COPY = {
   },
 
   security: {
-    meta: { title: "Security" },
+    meta: {
+      title: "Security and risks",
+      description: "What protects the Earlyout pool, who can change what, and what is not covered. The contracts are on testnet and have not been audited.",
+    },
     kicker: "Security",
     title: "Reviewed, tested, and plain about what is left.",
     lede: "The contracts went through Arc Studio's security review and Slither before deployment. This is testnet software and it has not been audited.",
@@ -257,7 +272,10 @@ export const COPY = {
   },
 
   company: {
-    meta: { title: "Company" },
+    meta: {
+      title: "About Earlyout",
+      description: "Earlyout pays holders of tokenized funds today, not on the fund's payout date. Who we are and why we built it.",
+    },
     kicker: "Company",
     title: "We sell the wait.",
     lede: "Tokenized funds settle on chain in seconds, yet their investors still wait a quarter to get out. We are building the market that closes that gap.",
@@ -282,7 +300,10 @@ export const COPY = {
   },
 
   legal: {
-    meta: { title: "Testnet notice" },
+    meta: {
+      title: "Testnet notice",
+      description: "Earlyout runs on Arc testnet with test USDC and stand-in fund tokens. Nothing here is real money, an offer or investment advice.",
+    },
     kicker: "Testnet notice",
     title: "Read this before you click anything.",
     points: [

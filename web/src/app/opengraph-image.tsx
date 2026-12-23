@@ -63,7 +63,7 @@ export default async function OpenGraphImage() {
             </div>
             <div style={{ fontSize: 22, color: MUTED, lineHeight: 1.45 }}>Sell a pending fund redemption for USDC now, at the fund&apos;s real NAV minus a spread that names its reasons.</div>
           </div>
-          <div style={{ display: "flex", gap: "26px", fontSize: 17, fontFamily: "Geist Mono", color: MUTED, letterSpacing: "2px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontFamily: "Geist Mono", color: MUTED, letterSpacing: "0.5px" }}>
             <span>USDC ON ARC</span>
             <span>NAV BY CHAINLINK</span>
             <span>WALLETS BY CIRCLE</span>

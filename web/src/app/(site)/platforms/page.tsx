@@ -3,11 +3,12 @@ import Link from "next/link";
 import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
 import { EndpointList } from "@/components/site/EndpointList";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 import { PLATFORM_CONTACT_EMAIL } from "@/lib/site";
 
 const C = COPY.platforms;
 
-export const metadata: Metadata = { title: C.meta.title };
+export const metadata: Metadata = pageMeta({ path: "/platforms", ...C.meta });
 
 export default function Platforms() {
   return (

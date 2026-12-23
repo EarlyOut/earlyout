@@ -1,23 +1,23 @@
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
-import { ARC_EXPLORER, Code, PageHeader, Section, contracts } from "@/components/site/blocks";
+import { Code, PageHeader, Section, contracts } from "@/components/site/blocks";
 import { EndpointList } from "@/components/site/EndpointList";
-import { REPO, STUDIO } from "@/components/site/links";
+import { ARC_EXPLORER, ARC_RPC, REPO, SITE_URL, STUDIO } from "@/lib/site";
 import { OracleFlow } from "@/components/diagrams/OracleFlow";
 import { addresses } from "@/lib/addresses";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 import { GLOSSARY } from "@/lib/glossary";
 
 const C = COPY.docs;
 
-export const metadata: Metadata = { title: C.meta.title };
+export const metadata: Metadata = pageMeta({ path: "/docs", ...C.meta });
 
 const proofs: [string, string, string][] = [
   ["Arc Studio project", "Contracts, security review and the deploy transactions.", STUDIO],
-  ["Vault on Arc", "The deployed Vault, owned by the ops wallet.", `${ARC_EXPLORER}/address/0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0`],
-  ["A real sale", "Fund tokens in, claim to the vault, USDC to the seller, one transaction.", `${ARC_EXPLORER}/tx/0x12aefa9df1553daadc4c026566387f0fdde7cf9af6a0153a5eac5e141973a5ee`],
-  ["CRE workflow logs", "Broadcast runs: issuer OK, issuer failed and the halt, then restored.", `${REPO}/blob/main/cre/README.md`],
-  ["Source code", "63 contract tests, end-to-end checks, MIT licence.", REPO],
+  ["Vault on Arc", "The deployed Vault, owned by the ops wallet.", `${ARC_EXPLORER}/address/${contracts[0][1]}`],
+  ["A real sale", "Fund tokens in, claim to the vault, USDC to the seller, one transaction.", `${ARC_EXPLORER}/tx/0x2c6e4e9b9d0254217ddd8ef87013846f9553f489744b78fd1a5cb19892725a28`],
+  ["Source code", "Contracts, tests and this site, MIT licence.", REPO],
 ];
 
 export default function Docs() {
@@ -63,7 +63,7 @@ export default function Docs() {
       <Section tint layout="split" title={C.api.title} lede={C.api.lede}>
         <EndpointList />
         <div className="mt-6">
-          <Code>{`curl "https://earlyout.vercel.app/api/quote?fund=0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F&amount=1000000000000000"
+          <Code>{`curl "${SITE_URL}/api/quote?fund=0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F&amount=1000000000000000"
 # {"verdict":"BUY","reason":"","nav":"…n","baseBps":50,"utilBps":…,"timeBps":…,"creditBps":…,"staleBps":…,"payout":"…n","settleAt":…,"expectedWait":…}
 # Amounts are base units with an n suffix: USDC has 6 decimals, NAV and fund tokens 18.`}</Code>
         </div>
@@ -73,7 +73,7 @@ export default function Docs() {
         <Code>{`cast call ${addresses.vault} \\
   "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint16,uint16,uint64,uint256,uint256,uint256))" \\
   0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F 1000000000000000 \\
-  --rpc-url https://rpc.testnet.arc.io`}</Code>
+  --rpc-url ${ARC_RPC}`}</Code>
       </Section>
 
       <Section title={C.oracle.title} lede={C.oracle.lede}>

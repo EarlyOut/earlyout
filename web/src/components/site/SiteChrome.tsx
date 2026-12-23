@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "../brand/Logo";
-import { LINKEDIN, REPO, STUDIO, X_PROFILE } from "./links";
+import { LINKEDIN, REPO, STUDIO, X_PROFILE } from "@/lib/site";
 import { ThemeToggle } from "../ThemeToggle";
 import { TestnetStrip } from "../TestnetStrip";
 import { buttonClass } from "../ui/primitives";

@@ -1,10 +1,15 @@
+import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import "./home.css";
 import { DiscountBoard, FundsBoard, StepVisual } from "@/components/home/HomeBoards";
 import { HomeHero } from "@/components/home/HomeHero";
 import { buttonClass } from "@/components/ui/buttonClass";
+import { JsonLd } from "@/components/JsonLd";
 import { COPY } from "@/lib/copy";
+
+// Title, description and image come from the root layout.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const H = COPY.home;
 const BUILT_ON = ["Arc", "Circle USDC", "Circle Wallets", "Chainlink"];
@@ -19,6 +24,7 @@ export default function Landing() {
 
   return (
     <div className="home">
+      <JsonLd />
       <HomeHero />
 
       <div className="built">

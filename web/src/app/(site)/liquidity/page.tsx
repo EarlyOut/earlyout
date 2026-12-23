@@ -3,10 +3,11 @@ import { CloseBand, CTA, PageHeader, Section } from "@/components/site/blocks";
 import { VaultFigures } from "@/components/site/VaultFigures";
 import { SpreadExplorer } from "@/components/diagrams/SpreadExplorer";
 import { COPY } from "@/lib/copy";
+import { pageMeta } from "@/lib/pageMeta";
 
 const C = COPY.liquidity;
 
-export const metadata: Metadata = { title: C.meta.title };
+export const metadata: Metadata = pageMeta({ path: "/liquidity", ...C.meta });
 
 export default function Liquidity() {
   const risks = [C.risks.issuer, C.risks.parts, C.risks.late, C.risks.impairment, C.risks.withdrawals, C.risks.early];

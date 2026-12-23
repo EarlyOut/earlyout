@@ -1,6 +1,10 @@
-export const SITE_URL = "https://earlyout.vercel.app";
+// Every address the site links to in more than one place. Import from here, never write one out.
+
+export const SITE_URL = "https://earlyout.app";
 export const SITE_NAME = "Earlyout";
 export const SITE_TAGLINE = "Your redemption, paid today.";
+/// The home page's title in search results.
+export const SITE_TITLE = "Earlyout: sell a pending fund redemption for USDC today";
 export const SITE_DESCRIPTION =
   "Sell a pending redemption in a tokenized fund for USDC today. The price is the fund's Chainlink NAV minus a spread that names every reason, settled on Arc in one transaction.";
 
@@ -13,6 +17,13 @@ export const PLATFORM_CONTACT_EMAIL = "platforms@example.com";
 
 /// Circle's public faucet, which serves test USDC on Arc testnet.
 export const ARC_USDC_FAUCET_URL = "https://faucet.circle.com";
+export const ARC_EXPLORER = "https://explorer.testnet.arc.io";
+export const ARC_RPC = "https://rpc.testnet.arc.io";
+
+export const REPO = "https://github.com/EarlyOut/earlyout";
+export const LINKEDIN = "https://www.linkedin.com/company/earlyout";
+export const X_PROFILE = "https://x.com/earlyout__";
+export const STUDIO = "https://studio.arc.io/app/b9396e35-441e-4180-9444-965d2ad5dc59";
 
 export const PUBLIC_ROUTES = [
   "/",
@@ -31,4 +42,8 @@ export const PUBLIC_ROUTES = [
   "/buy",
   "/status",
   "/api-access",
-];
+] as const;
+export type PublicRoute = (typeof PUBLIC_ROUTES)[number];
+
+/// Pages that only mean something to the wallet that opens them: kept out of search.
+export const PRIVATE_ROUTES: readonly PublicRoute[] = ["/sales"];

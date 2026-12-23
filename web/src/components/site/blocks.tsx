@@ -168,7 +168,6 @@ export function Code({ children }: { children: string }) {
   );
 }
 
-export const ARC_EXPLORER = "https://explorer.testnet.arc.io";
 export const contracts: [string, string, string][] = [
   ["Vault", "0x76220DFf1528834388A72cF6293C5791E562803b", "ERC-4626 vault over USDC: quote, sell, buy, settle, markImpaired, fees"],
   ["ClaimWrapper", "0xfc7E6ECF94e88E050c73733aC3cf03f831115952", "deposit, depositAndSell, collect, redeem"],
