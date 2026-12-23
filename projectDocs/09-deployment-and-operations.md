@@ -13,7 +13,9 @@ The ops wallet is a single hot key with full control of the testnet deployment. 
 
 ## Web app on Vercel
 
-- Vercel project `earlyout`, linked from `web/` (`web/.vercel/project.json`, git-ignored), production URL https://earlyout.vercel.app, deployed from `main`.
+- Vercel project `earlyout`, linked from `web/` (`web/.vercel/project.json`, git-ignored), production URL https://earlyout.app, deployed from `main`.
+- `earlyout.app` is registered and has its DNS at Cloudflare: `@` and `www` are CNAMEs to the Vercel project. To put Cloudflare's proxy in front, deploy the version with `server/clientIp.ts` first, set SSL/TLS to "Full (strict)", leave `/api/*` uncached, then switch both records to Proxied. Check in the month before the certificate ends that Vercel has renewed it.
+- After a deploy that changes the contracts or the log reader, open `/api/book` once and wait for it to answer, so no visitor waits for the first read.
 - Environment variables as listed in [07-web-app.md](07-web-app.md#environment-variables). Set the public addresses, the server keys, `DEMO_TOKEN`, `CRON_SECRET`, `FUND_FEEDS`, `ETH_RPC` and `ARC_DEPLOY_BLOCK`. The values are not in the repository and could not be checked here.
 - Cron jobs from `web/vercel.json`:
 

@@ -56,7 +56,7 @@ The app only offers the four funds with a real wait (`isScheduled` in `web/src/l
 ## Status
 
 - **Testnet only.** Arc testnet, chain 5042002. Test USDC. Nothing is on mainnet.
-- Live at https://earlyout.vercel.app, deployed from the `main` branch.
+- Live at https://earlyout.app, deployed from the `main` branch.
 - Contracts were reviewed, tested (63 tests) and deployed through Arc Studio on 6 November 2026. One High finding (LP gain sniping) is open and accepted for the testnet demo. See [10-security.md](10-security.md).
 - NAV delivery is centralised: the ops wallet is the oracle's forwarder, and `/api/nav/push` writes the Chainlink feeds and the issuer status to NavOracle daily. A decentralised forwarder is on the roadmap.
 - A redesign of the whole web app is in progress on branch `redesign`, and a Buy feature is parked in `stash@{0}`. See [11-roadmap.md](11-roadmap.md).

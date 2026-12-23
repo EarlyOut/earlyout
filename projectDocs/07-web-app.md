@@ -12,7 +12,7 @@
 
 ## Routes
 
-Two states exist today. `main` is what https://earlyout.vercel.app serves. Branch `redesign` (working tree, uncommitted) renames the site pages and is adding new app screens; see [11-roadmap.md](11-roadmap.md).
+Two states exist today. `main` is what https://earlyout.app serves. Branch `redesign` (working tree, uncommitted) renames the site pages and is adding new app screens; see [11-roadmap.md](11-roadmap.md).
 
 ### Site pages
 
@@ -126,6 +126,12 @@ Mock mode is opt-in only and never a fallback: if chain mode is missing addresse
 
 The QueryClient (`components/Providers.tsx`) uses `staleTime` 10 s, 4 retries with exponential backoff up to 8 s, and no refetch on window focus.
 
+## Addresses, links and search
+
+`lib/site.ts` holds the site address (`https://earlyout.app`) and every outside link used more than once. `www.earlyout.app` and `earlyout.vercel.app` forward every page to it (`next.config.ts`); `/api/*` answers on all three.
+
+Each page sets its title, description, canonical address and share card through `pageMeta` (`lib/pageMeta.ts`). Screens that are client components do it in a small `layout.tsx` beside them. A new page goes in `PUBLIC_ROUTES`, which feeds the sitemap; one that only matters to its own wallet also goes in `PRIVATE_ROUTES`, which keeps it out of search. `e2e/seo.spec.ts` checks all of this.
+
 ## Server modules
 
 All are `server-only`.
@@ -135,10 +141,11 @@ All are `server-only`.
 | `server/env.ts` | Validates server env (`serverEnv`); `cronAuthorized` (Bearer `CRON_SECRET`), `demoAuthorized` (`x-demo-token` vs `DEMO_TOKEN`), both constant-time and failing closed; `publicError` trims errors to one line and strips RPC URLs |
 | `server/arc.ts` | Arc public client and the ops wallet client (from `OPS_PRIVATE_KEY`) |
 | `server/state.ts` | `readState` (funds and vault, 10 s cache, 5 min last-good fallback), `readQuote` (10 s per fund and amount, amount must be 1 to 1e30), `readAccount` (4 s per wallet), `readAllowance` (only USDC and listed fund tokens, only the vault or wrapper as spender), `readReceipt`, `readIssuerFailed` (5 s cache) |
-| `server/limit.ts` | In-memory rate limit per route and client IP, per server instance |
+| `server/limit.ts` | In-memory rate limit per route and client IP, per server instance. `server/clientIp.ts` finds the IP: the address that connected to Vercel, or Cloudflare's `cf-connecting-ip` when that address is one of Cloudflare's published ranges. Tested in `test/clientIp.test.ts` |
 | `server/nav.ts` | NAV pusher (see [05-oracle.md](05-oracle.md)) |
-| `server/logs.ts` | Shared Arc log helpers: `MAX_RANGE` (blocks per `getLogs` call) and `deployBlock` (from `ARC_DEPLOY_BLOCK`) |
-| `server/book.ts` | The Book: scans the Vault's `ClaimSold`, `SaleFeePaid`, `ClaimRolled` and `ClaimBought` logs from `ARC_DEPLOY_BLOCK` and replays them (`replayBook` in `lib/book.ts`), so bought units leave and what the pool paid includes the sale fee. Keeps claims the Vault still holds (`vault.positions(id).amount > 0`), marked `open`, or `due` once the payout date has passed. A rolled part has no seller or discount, so both are null. Tested in `test/book.test.ts`; cached 5 s |
+| `server/logs.ts` | `contractLogs`: every Vault and ClaimWrapper log the app shows, since `ARC_DEPLOY_BLOCK`, shared by the Book, sales and holdings. Reads 10,000 blocks at a time (Arc's limit), one call at a time with retries, and keeps finished pieces in Next's data cache for good, so each is read from Arc once. The very first read of a long history takes about two minutes on the public RPC. |
+| `server/history.ts` | The piece-by-piece reader and the retry queue behind it, tested in `test/history.test.ts` |
+| `server/book.ts` | The Book: takes the Vault's `ClaimSold`, `SaleFeePaid`, `ClaimRolled` and `ClaimBought` logs from `contractLogs` and replays them (`replayBook` in `lib/book.ts`), so bought units leave and what the pool paid includes the sale fee. Keeps claims the Vault still holds (`vault.positions(id).amount > 0`), marked `open`, or `due` once the payout date has passed. A rolled part has no seller or discount, so both are null. Tested in `test/book.test.ts`; cached 5 s |
 | `server/sales.ts` | Sales history from Arc logs |
 | `server/holdings.ts` | Holdings from Arc logs |
 
@@ -166,7 +173,7 @@ Errors are `{ "error": "<one line>" }` with 400, 401, 429, 502 or 503.
 A plain quote from the command line:
 
 ```bash
-curl "https://earlyout.vercel.app/api/quote?fund=0xCd5DE841b0f781A866cA6E978A19d6d5431683E2&amount=1000000000000000"
+curl "https://earlyout.app/api/quote?fund=0xCd5DE841b0f781A866cA6E978A19d6d5431683E2&amount=1000000000000000"
 ```
 
 ## Environment variables

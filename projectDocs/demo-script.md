@@ -5,7 +5,7 @@
 ETHGlobal rules: 2 to 4 minutes, at least 720p, recorded on a computer (not a phone), your own voice (no text-to-speech or AI voiceover), no sped-up footage, no music-with-captions instead of talking. Aim for 3:30.
 
 Before recording:
-- Open https://earlyout.vercel.app, the Arc Studio project, the Arc explorer and a terminal in `earlyout/`.
+- Open https://earlyout.app, the Arc Studio project, the Arc explorer and a terminal in `earlyout/`.
 - On `/status`, paste the demo key (`DEMO_TOKEN` in `web/.env.local`) into the Demo key field.
 - Make sure the issuer is OK and the vault shows idle USDC above 2 USDC.
 - Make sure the IssuerStub holds at least 2 USDC (a 0.001 ACREDd sale needs about 1.11 USDC at settlement). It was topped up to 5.886 USDC on 7 November; every rehearsal sale uses some.

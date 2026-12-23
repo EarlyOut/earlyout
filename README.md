@@ -10,7 +10,7 @@ Built at ETHGlobal Mumbai 2026, from scratch.
 
 | | |
 |---|---|
-| Live app | https://earlyout.vercel.app (Arc testnet, chain 5042002) |
+| Live app | https://earlyout.app (Arc testnet, chain 5042002) |
 | Arc Studio project | https://studio.arc.io/app/b9396e35-441e-4180-9444-965d2ad5dc59 |
 | Repository | https://github.com/EarlyOut/earlyout |
 | ETHGlobal showcase and demo video | https://ethglobal.com/showcase/earlyout-sa4m0 |
@@ -174,7 +174,7 @@ Every item in Arc's judging email, and where to find it.
 |---|---|
 | Arc Studio as the starting point | Earlyout was pitched and planned in our Studio project on 6 November at 18:55 IST (Thread 1). The contracts then went into the same project (Thread 2, from 20:46), where Studio tested and reviewed them, fixed five Medium findings, added 13 tests, deployed all 34 transactions from a Circle developer-controlled wallet and built an app against them. See [What Arc Studio did](#what-arc-studio-did) |
 | Arc Studio project URL | https://studio.arc.io/app/b9396e35-441e-4180-9444-965d2ad5dc59. Studio has no public share option, so the project opens for signed-in Studio users with access; every Thread 2 prompt and output is mirrored in [`projectDocs/studio/`](projectDocs/studio) |
-| Live deployment | https://earlyout.vercel.app, on **Arc testnet** (chain 5042002). We have not deployed to Arc mainnet: the fund token and the issuer are stand-ins, the High finding below was fixed on 20 November but no independent audit has been done yet, and Arc's own guidance is to finish independent review before putting real funds on mainnet. The contracts and the deploy script are chain-agnostic, so a mainnet deployment is the same script with a different RPC |
+| Live deployment | https://earlyout.app, on **Arc testnet** (chain 5042002). We have not deployed to Arc mainnet: the fund token and the issuer are stand-ins, the High finding below was fixed on 20 November but no independent audit has been done yet, and Arc's own guidance is to finish independent review before putting real funds on mainnet. The contracts and the deploy script are chain-agnostic, so a mainnet deployment is the same script with a different RPC |
 | Public repository | https://github.com/EarlyOut/earlyout (MIT) |
 | What it does | The opening of this README and [How it works](#how-it-works) |
 | How we used Arc Studio | [What Arc Studio did](#what-arc-studio-did) and [`projectDocs/studio/`](projectDocs/studio) |
@@ -190,7 +190,7 @@ Every item in Arc's judging email, and where to find it.
 |---|---|
 | Built in Arc Studio, shareable project URL | Studio project linked at the top. Studio has no public share option for projects, so the link opens for signed-in Studio users with access; every Thread 2 prompt and output is also mirrored in [`projectDocs/studio/`](projectDocs/studio) |
 | Advanced stablecoin logic | Conditional verdicts, same-transaction multi-step settlement, USDC accounting and write-downs, above |
-| Connected to a web app | [earlyout.vercel.app](https://earlyout.vercel.app) and the Studio-built app in [`studio-app/`](studio-app) |
+| Connected to a web app | [earlyout.app](https://earlyout.app) and the Studio-built app in [`studio-app/`](studio-app) |
 | Working frontend and backend, architecture diagram | Live app, API routes in [`web/src/app/api/`](web/src/app/api), diagrams above |
 | Video and documentation | Demo video at the top; this README and `projectDocs/` |
 
@@ -274,7 +274,7 @@ pnpm install && pnpm dev
 
 Contracts: install the dependencies first (`cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git`, as CI does), then `forge test`. Note `Vault.sell(claimId, amount, minPayout, receiver)` takes a fourth argument, and `ClaimSold` emits `receiver`. The web app on `main` expects the next version of the contracts, so use mock mode until they are deployed. Deploy: `forge script script/Deploy.s.sol --rpc-url arc_testnet --broadcast` with `NEW_OWNER` set.
 
-Try it as a judge: open the [Sell](https://earlyout.vercel.app/sell) screen, connect a wallet on Arc testnet, press **Try as judge** to receive demo fund tokens and gas, sell 0.001 ACRED, then open the [Book](https://earlyout.vercel.app/book).
+Try it as a judge: open the [Sell](https://earlyout.app/sell) screen, connect a wallet on Arc testnet, press **Try as judge** to receive demo fund tokens and gas, sell 0.001 ACRED, then open the [Book](https://earlyout.app/book).
 
 ## Honest limits
 
@@ -314,7 +314,7 @@ From 7 November on, work is committed in small topic commits, several at a time 
 
 ## For the submission form
 
-**Arc, Best Smart Contracts with Advanced Stablecoin Logic in Arc Studio.** Seven contracts implement a multi-step USDC settlement: a holder's redemption becomes an ERC-1155 claim, the ERC-4626 vault buys it in the same transaction at NAV minus a four-term spread, collects USDC from the issuer at the payout date, and writes a failed fund down for every LP in one transaction. Conditional logic is on chain: every quote returns BUY, REFUSE or HALT from exposure caps, idle USDC, NAV staleness and issuer status. The contracts were tested and security-reviewed in Arc Studio (63 tests, five Medium findings fixed), deployed from a Circle developer-controlled wallet that Studio created, and connected to the web app at earlyout.vercel.app and to a Studio-built app in the project. Circle tools used: USDC on Arc, Circle Wallets (developer-controlled deployer), Arc Studio and its CLI. Feedback: Studio's deploy action creates one contract at a time and cannot run a Foundry script with follow-up calls, and Arc's USDC calls a blocklist precompile that Foundry's local simulation cannot execute, so any script that moves USDC fails in simulation.
+**Arc, Best Smart Contracts with Advanced Stablecoin Logic in Arc Studio.** Seven contracts implement a multi-step USDC settlement: a holder's redemption becomes an ERC-1155 claim, the ERC-4626 vault buys it in the same transaction at NAV minus a four-term spread, collects USDC from the issuer at the payout date, and writes a failed fund down for every LP in one transaction. Conditional logic is on chain: every quote returns BUY, REFUSE or HALT from exposure caps, idle USDC, NAV staleness and issuer status. The contracts were tested and security-reviewed in Arc Studio (63 tests, five Medium findings fixed), deployed from a Circle developer-controlled wallet that Studio created, and connected to the web app at earlyout.app and to a Studio-built app in the project. Circle tools used: USDC on Arc, Circle Wallets (developer-controlled deployer), Arc Studio and its CLI. Feedback: Studio's deploy action creates one contract at a time and cannot run a Foundry script with follow-up calls, and Arc's USDC calls a blocklist precompile that Foundry's local simulation cannot execute, so any script that moves USDC fails in simulation.
 
 
 
