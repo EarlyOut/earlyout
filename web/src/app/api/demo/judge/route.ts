@@ -1,15 +1,20 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { allow } from "@/server/limit";
-import { isAddress, parseUnits, type Address } from "viem";
-import { claimTokenAbi, fundTokenAbi, registryAbi } from "@/lib/abi";
+import { encodeFunctionData, erc20Abi, isAddress, zeroAddress, type Address } from "viem";
+import { claimTokenAbi, fundTokenAbi } from "@/lib/abi";
+import { addresses } from "@/lib/addresses";
+import { isScheduled } from "@/lib/glossary";
+import { readJson } from "@/server/body";
 import { publicError, serverEnv } from "@/server/env";
+import { GAS_GRANT, JUDGE_FLOOR, planGrant, TRANSFER_GAS, type GrantStep } from "@/server/judgeGrant";
+import { allow } from "@/server/limit";
+import { ReserveError, type OpsCall } from "@/server/opsSender";
 
-const DEMO_UNITS = parseUnits("0.05", 18); // about 55 USDC of ACRED at NAV
-const GAS_USDC = parseUnits("0.2", 18); // native balance on Arc is 18dp
-const OPS_RESERVE = parseUnits("2", 18); // never spend the ops wallet below this
-const MAX_PER_HOUR = 20; // fresh wallets per server instance per hour
+const MAX_PER_HOUR = 20; // setups per server instance per hour
 const ARC_TESTNET = 5042002;
+
+// Up to ten transactions, one after another.
+export const maxDuration = 300;
 
 const recent: number[] = [];
 function overRate() {
@@ -20,10 +25,14 @@ function overRate() {
   return false;
 }
 
+/// Wallets being set up right now, so a double click does not mint twice.
+const running = new Map<string, Promise<NextResponse>>();
+
 /// POST {"address":"0x..."}: lets a visitor try the Sell flow with a wallet they control.
-/// Allowlists them on every fund token and on ClaimToken, mints demo units, sends gas.
+/// Allowlists them on ClaimToken and on each fund the vault buys, tops each fund up to
+/// about 1.25 USDC, and sends gas. A wallet that needs nothing costs nothing.
 /// Open by design so judges need no key, with three limits: Arc testnet only,
-/// MAX_PER_HOUR fresh wallets per instance, and the ops wallet keeps OPS_RESERVE.
+/// MAX_PER_HOUR setups per instance, and the ops wallet keeps JUDGE_FLOOR.
 /// Set JUDGE_TOKEN to require a key; DEMO_TOKEN (the issuer switch) does not lock judges out.
 export async function POST(req: Request) {
   if (!allow(req, 5)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -33,51 +42,66 @@ export async function POST(req: Request) {
     const b = Buffer.from(req.headers.get("x-demo-token") ?? "");
     if (a.length !== b.length || !timingSafeEqual(a, b)) return NextResponse.json({ error: "Demo key required" }, { status: 401 });
   }
-  let body: { address?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Body must be JSON" }, { status: 400 });
-  }
-  if (typeof body.address !== "string" || !isAddress(body.address)) {
+  const body = await readJson(req);
+  if (!body) return NextResponse.json({ error: "Body must be a JSON object" }, { status: 400 });
+  if (typeof body.address !== "string" || !isAddress(body.address) || body.address === zeroAddress) {
     return NextResponse.json({ error: "address must be an EVM address" }, { status: 400 });
   }
-  const visitor = body.address as Address;
   if (serverEnv.mode === "mock") return NextResponse.json({ ok: true, mode: "mock" });
 
-  const { opsWallet, arcPublic } = await import("@/server/arc");
-  const wallet = opsWallet();
-  const registry = process.env.NEXT_PUBLIC_FUND_REGISTRY as Address | undefined;
-  const claims = process.env.NEXT_PUBLIC_CLAIM_TOKEN as Address | undefined;
-  if (!wallet || !registry || !claims) return NextResponse.json({ error: "Server has no ops wallet or addresses configured" }, { status: 503 });
+  const key = body.address.toLowerCase();
+  let setup = running.get(key);
+  if (!setup) {
+    setup = setUp(body.address).finally(() => running.delete(key));
+    running.set(key, setup);
+  }
+  return (await setup).clone();
+}
 
+async function setUp(visitor: Address): Promise<NextResponse> {
+  const { opsWallet, arcPublic } = await import("@/server/arc");
+  const { readState } = await import("@/server/state");
+  const claims = addresses.claims;
   try {
-    const chainId = await arcPublic.getChainId();
-    if (chainId !== ARC_TESTNET) return NextResponse.json({ error: "Demo setup only runs on Arc testnet" }, { status: 403 });
-    const opsBalance = await arcPublic.getBalance({ address: wallet.account.address });
-    if (opsBalance < OPS_RESERVE + GAS_USDC) return NextResponse.json({ error: "Demo wallet is out of test USDC. Ask the team." }, { status: 503 });
-    if (overRate()) return NextResponse.json({ error: "Too many demo setups this hour. Try again later." }, { status: 429 });
-    const funds = await arcPublic.readContract({ address: registry, abi: registryAbi, functionName: "funds" });
-    const hashes: string[] = [];
-    const wait = async (hash: `0x${string}`) => {
-      const r = await arcPublic.waitForTransactionReceipt({ hash });
-      if (r.status !== "success") throw new Error(`Transaction ${hash} reverted`);
-      hashes.push(hash);
+    const wallet = opsWallet();
+    if (!wallet || !claims) return NextResponse.json({ error: "Server has no ops wallet or addresses configured" }, { status: 503 });
+    if ((await arcPublic.getChainId()) !== ARC_TESTNET) return NextResponse.json({ error: "Demo setup only runs on Arc testnet" }, { status: 403 });
+
+    const sellable = (await readState()).funds.filter((f) => isScheduled(f.symbol));
+    const [claimAllowed, code, gas, funds] = await Promise.all([
+      arcPublic.readContract({ address: claims, abi: claimTokenAbi, functionName: "allowlisted", args: [visitor] }),
+      arcPublic.getCode({ address: visitor }),
+      arcPublic.getBalance({ address: visitor }),
+      Promise.all(
+        sellable.map(async ({ address, nav }) => {
+          const [allowed, balance] = await Promise.all([
+            arcPublic.readContract({ address, abi: fundTokenAbi, functionName: "allowlisted", args: [visitor] }),
+            arcPublic.readContract({ address, abi: erc20Abi, functionName: "balanceOf", args: [visitor] }),
+          ]);
+          return { address, nav, allowed, balance };
+        }),
+      ),
+    ]);
+    const steps = planGrant({ claimAllowed, hasCode: !!code && code !== "0x", gas, funds });
+    if (steps.length > 0 && overRate()) return NextResponse.json({ error: "Too many demo setups this hour. Try again later." }, { status: 429 });
+
+    const toCall = (s: GrantStep): OpsCall => {
+      switch (s.kind) {
+        case "claim":
+          return { to: claims, data: encodeFunctionData({ abi: claimTokenAbi, functionName: "setAllowlisted", args: [visitor, true] }) };
+        case "gas":
+          return { to: visitor, value: GAS_GRANT, gas: TRANSFER_GAS };
+        case "allow":
+          return { to: s.fund, data: encodeFunctionData({ abi: fundTokenAbi, functionName: "setAllowlisted", args: [visitor, true] }) };
+        case "mint":
+          return { to: s.fund, data: encodeFunctionData({ abi: fundTokenAbi, functionName: "mint", args: [visitor, s.units] }) };
+      }
     };
-    for (const fund of funds) {
-      const [allowed, balance] = await Promise.all([
-        arcPublic.readContract({ address: fund, abi: fundTokenAbi, functionName: "allowlisted", args: [visitor] }),
-        arcPublic.readContract({ address: fund, abi: [{ type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] }], functionName: "balanceOf", args: [visitor] }),
-      ]);
-      if (!allowed) await wait(await wallet.writeContract({ address: fund, abi: fundTokenAbi, functionName: "setAllowlisted", args: [visitor, true] }));
-      if (balance < DEMO_UNITS) await wait(await wallet.writeContract({ address: fund, abi: fundTokenAbi, functionName: "mint", args: [visitor, DEMO_UNITS] }));
-    }
-    const claimAllowed = await arcPublic.readContract({ address: claims, abi: claimTokenAbi, functionName: "allowlisted", args: [visitor] });
-    if (!claimAllowed) await wait(await wallet.writeContract({ address: claims, abi: claimTokenAbi, functionName: "setAllowlisted", args: [visitor, true] }));
-    const gas = await arcPublic.getBalance({ address: visitor });
-    if (gas < GAS_USDC / 2n) await wait(await wallet.sendTransaction({ to: visitor, value: GAS_USDC }));
-    return NextResponse.json({ ok: true, funds: funds.length, transactions: hashes });
+    const transactions: string[] = [];
+    for (const step of steps) transactions.push(await wallet.send(toCall(step), { floor: JUDGE_FLOOR }));
+    return NextResponse.json({ ok: true, funds: funds.length, transactions });
   } catch (e) {
+    if (e instanceof ReserveError) return NextResponse.json({ error: "Demo wallet is out of test USDC. Ask the team." }, { status: 503 });
     return NextResponse.json({ error: publicError(e) }, { status: 502 });
   }
 }

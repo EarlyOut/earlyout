@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { encodeFunctionData } from "viem";
 import { issuerAbi } from "@/lib/abi";
+import { readJson } from "@/server/body";
 import { demoAuthorized, publicError, serverEnv } from "@/server/env";
 import { allow } from "@/server/limit";
 import { mockIssuerFailed, setMockIssuerFailed } from "@/lib/source/mock";
@@ -26,25 +28,19 @@ export async function POST(req: Request) {
   if (serverEnv.mode !== "mock" && !demoAuthorized(req)) {
     return NextResponse.json({ error: "Demo key required" }, { status: 401 });
   }
-  let body: { failed?: unknown };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Body must be JSON" }, { status: 400 });
-  }
+  const body = await readJson(req);
+  if (!body) return NextResponse.json({ error: "Body must be a JSON object" }, { status: 400 });
   if (typeof body.failed !== "boolean") return NextResponse.json({ error: "failed must be a boolean" }, { status: 400 });
 
   if (serverEnv.mode === "mock") {
     setMockIssuerFailed(body.failed);
     return NextResponse.json({ status: body.failed ? "FAILED" : "OK" });
   }
-  const { opsWallet, arcPublic } = await import("@/server/arc");
+  const { opsWallet } = await import("@/server/arc");
   const wallet = opsWallet();
   if (!wallet || !serverEnv.issuer) return NextResponse.json({ error: "Server has no ops wallet configured" }, { status: 503 });
   try {
-    const hash = await wallet.writeContract({ address: serverEnv.issuer, abi: issuerAbi, functionName: "setFailed", args: [body.failed] });
-    const receipt = await arcPublic.waitForTransactionReceipt({ hash });
-    if (receipt.status !== "success") throw new Error("setFailed reverted");
+    const hash = await wallet.send({ to: serverEnv.issuer, data: encodeFunctionData({ abi: issuerAbi, functionName: "setFailed", args: [body.failed] }) });
     const { readIssuerFailed } = await import("@/server/state");
     void readIssuerFailed(true).catch(() => undefined);
     return NextResponse.json({ status: body.failed ? "FAILED" : "OK", hash });
