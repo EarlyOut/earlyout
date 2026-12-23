@@ -19,6 +19,8 @@ export const PLATFORM_CONTACT_EMAIL = "platforms@example.com";
 export const ARC_USDC_FAUCET_URL = "https://faucet.circle.com";
 export const ARC_EXPLORER = "https://explorer.testnet.arc.io";
 export const ARC_RPC = "https://rpc.testnet.arc.io";
+/// Opens a page of ours inside the MetaMask app on a phone. Without the app it leads to the app store, on a computer to the extension.
+export const METAMASK_OPEN = "https://link.metamask.io/dapp/";
 
 export const REPO = "https://github.com/EarlyOut/earlyout";
 export const LINKEDIN = "https://www.linkedin.com/company/earlyout";
