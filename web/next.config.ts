@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
-import { SITE_URL } from "./src/lib/site";
+import { ARC_RPC, SITE_URL } from "./src/lib/site";
+import { contentSecurityPolicy } from "./src/server/csp";
+
+const csp = contentSecurityPolicy({ rpc: process.env.NEXT_PUBLIC_ARC_RPC || ARC_RPC, dev: process.env.NODE_ENV === "development" });
 
 const nextConfig: NextConfig = {
   // Every screen is live chain data; nothing here benefits from prerender caching.
@@ -27,6 +30,8 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          { key: "Content-Security-Policy", value: csp.enforced },
+          { key: "Content-Security-Policy-Report-Only", value: csp.reportOnly },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
