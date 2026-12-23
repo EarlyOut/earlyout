@@ -63,9 +63,9 @@ forge build && cd ../web && pnpm check:abi
 Read-only calls against the live deployment are safe, for example:
 
 ```bash
-cast call 0x76220DFf1528834388A72cF6293C5791E562803b "totalAssets()(uint256)" --rpc-url https://rpc.testnet.arc.io
-cast call 0x76220DFf1528834388A72cF6293C5791E562803b \
-  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint256,uint256,uint16,uint256))" \
+cast call 0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA "totalAssets()(uint256)" --rpc-url https://rpc.testnet.arc.io
+cast call 0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA \
+  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint16,uint16,uint64,uint256,uint256,uint256))" \
   0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F 1000000000000000 --rpc-url https://rpc.testnet.arc.io
 ```
 

@@ -1,7 +1,5 @@
 # 03. Contracts
 
-> **Not deployed yet (23 December 2026).** This page describes the contracts in this repository, which add payout gates, part payments, late claims and risk-based pricing. The contracts live on Arc testnet are the previous version. [09-deployment-and-operations.md](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) has the rollout steps.
-
 Foundry project in `contracts/`. Solidity 0.8.28 (`solc_version` in `foundry.toml`, sources declare `^0.8.24`), EVM version cancun, optimizer on with 200 runs. Libraries: OpenZeppelin Contracts v5.7.0 and forge-std, installed into `contracts/lib/` (not committed).
 
 | Contract | Lines | Inherits |
@@ -327,23 +325,23 @@ How to run them without running the whole suite is in [08-development.md](08-dev
 
 Script terms for both funds: `maxAge` 96 hours, `volBps` 400, `creditBps` 120, `recoveryBps` 4000, `rollPeriod` equal to the delay, no gate. ACRED: 90-day delay, 1-day window. ACREDd: 15-minute delay, 5-minute window. Globals: `baseBps` 50, `utilSlopeBps` 300, `moneyBps` 500.
 
-The live deployment was not made with `forge script`. Arc Studio deployed the same steps one transaction at a time from a TypeScript script (`projectDocs/studio/deploy-earlyout.ts`), with `VAULT_SEED_USDC=0` and `ISSUER_FUND_USDC=0` because Foundry's local simulation cannot execute Arc USDC's blocklist precompile; the vault and issuer were funded from the ops wallet afterwards. See [09-deployment-and-operations.md](09-deployment-and-operations.md).
+The first live deployment was not made with `forge script`. Arc Studio deployed the same steps one transaction at a time from a TypeScript script (`projectDocs/studio/deploy-earlyout.ts`), with `VAULT_SEED_USDC=0` and `ISSUER_FUND_USDC=0` because Foundry's local simulation cannot execute Arc USDC's blocklist precompile; the vault and issuer were funded from the ops wallet afterwards. See [09-deployment-and-operations.md](09-deployment-and-operations.md).
 
 ## Deployed addresses (Arc testnet, chain 5042002)
 
-These are the live contracts, the version before gates. ClaimPricer is not deployed yet.
-
-From `contracts/deployments/arc-testnet.json` (block 71057910) and `contracts/deployments/arc-testnet-funds.json` (block 71084972). Explorer: https://explorer.testnet.arc.io.
+From `contracts/deployments/arc-testnet.json` (deployed 23 December 2026, block 78822346) and `contracts/deployments/arc-testnet-funds.json` (block 71084972). Explorer: https://explorer.testnet.arc.io.
 
 | Contract | Address |
 |---|---|
-| FundRegistry | `0x634697188F17eC1064f6e9A0aE000a504983dCe4` |
+| FundRegistry | `0x0839ad31271689Ed276A3Ce937BF09B88860332b` |
 | NavOracle | `0xCd55924a73771d508887905473d93B981ac4A08b` |
-| IssuerStub | `0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe` |
-| ClaimToken | `0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090` |
-| ClaimWrapper | `0xfc7E6ECF94e88E050c73733aC3cf03f831115952` |
-| Vault | `0x76220DFf1528834388A72cF6293C5791E562803b` |
-| Vault (previous, no fees; settles its open claims) | `0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0` |
+| IssuerStub | `0x95678d06A78cd4A19e4C7e8A47924be4cEa497f3` |
+| ClaimToken | `0x5bF07d43470Bf133691431cd66448a82B870b039` |
+| ClaimWrapper | `0x43337BcBeeb178809Af1c019527e9aE7c6A9e866` |
+| Vault | `0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA` |
+| ClaimPricer | `0xC3f02B115FB2d823E1a36e12b25f1ff1d639F871` |
+| Vault (previous, with fees; replaced 23 December 2026) | `0x76220DFf1528834388A72cF6293C5791E562803b` |
+| Vault (older, no fees; settles its open claims) | `0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0` |
 | USDC | `0x3600000000000000000000000000000000000000` |
 
 | Fund token | Address |
@@ -363,14 +361,15 @@ From `contracts/deployments/arc-testnet.json` (block 71057910) and `contracts/de
 
 ## Live roles and configuration
 
-Read from Arc testnet with `cast call` on 13 November 2026.
+Owners of the new contracts and the pricing globals were read from Arc testnet on 23 December 2026; the NavOracle rows on 13 November 2026.
 
 | Item | Value |
 |---|---|
 | `owner()` of FundRegistry, NavOracle, IssuerStub, ClaimToken, ClaimWrapper, Vault | `0xbc832e4FC6a9CBd9c35884Bc744e6499cBFf537B` (ops wallet) |
 | `NavOracle.forwarder()` | `0xbc832e4FC6a9CBd9c35884Bc744e6499cBFf537B` (ops wallet) |
 | `expectedWorkflowOwner`, `expectedWorkflowId` | zero (pinning off) |
-| `FundRegistry.baseBps`, `utilSlopeBps` | 50, 300 |
+| `FundRegistry.baseBps`, `utilSlopeBps`, `moneyBps` | 50, 300, 500 |
+| Vault `protocolBps`, `performanceBps` | 50, 1000, paid to the ops wallet |
 | `IssuerStub.failed()` | false |
 | Vault `decimals()` | 12 |
 | Original deployer (owns nothing) | `0xC9007Afa7c9eCd6b0D9da62e3B820f69F730aFf3`, a Circle developer-controlled wallet created by Arc Studio |

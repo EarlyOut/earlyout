@@ -1,6 +1,6 @@
 # 10. Security
 
-Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6 November 2026, recorded in `projectDocs/studio/02-security-review.md`) and no independent audit. Its one High finding (LP gain sniping) was fixed on 20 November 2026. Gates, part payments, late claims and the new pricing were added in December 2026 and are not deployed yet; that review does not cover them ([below](#gates-and-late-claims-december-2026)). Nothing here is ready for real money; the checklist at the end lists what is missing.
+Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6 November 2026, recorded in `projectDocs/studio/02-security-review.md`) and no independent audit. Its one High finding (LP gain sniping) was fixed on 20 November 2026. Gates, part payments, late claims and the new pricing were deployed on 23 December 2026; that review does not cover them ([below](#gates-and-late-claims-december-2026)). Nothing here is ready for real money; the checklist at the end lists what is missing.
 
 ## Assets and actors
 
@@ -82,7 +82,7 @@ Fix (20 November 2026, review option 1): each position carries a value that rise
 
 ## Gates and late claims (December 2026)
 
-Written and tested, not deployed. A separate AI review agent read the contracts looking for ways to take money from liquidity providers. It is not an independent audit, and it did not cover the deploy scripts. It found five problems. Each is fixed and has a test in `contracts/test/VaultGates.t.sol`:
+Deployed to Arc testnet on 23 December 2026. A separate AI review agent read the contracts looking for ways to take money from liquidity providers. It is not an independent audit, and it did not cover the deploy scripts. It found five problems. Each is fixed and has a test in `contracts/test/VaultGates.t.sol`:
 
 | Severity | Finding | Fix |
 |---|---|---|

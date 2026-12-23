@@ -57,9 +57,9 @@ Keep the USDC seed and issuer funding at 0 (Foundry cannot simulate Arc USDC; fu
 
 ### Rolling out gates and the new pricing
 
-`script/DeployGates.s.sol` deploys a new FundRegistry, IssuerStub, ClaimToken, ClaimWrapper, ClaimPricer and Vault. It keeps NavOracle, the fund tokens and the USYC sleeve, and carries over every listed fund with converted terms ([04-pricing.md](04-pricing.md#parameters-per-fund)). **Not run yet.**
+`script/DeployGates.s.sol` deploys a new FundRegistry, IssuerStub, ClaimToken, ClaimWrapper, ClaimPricer and Vault. It keeps NavOracle, the fund tokens and the USYC sleeve, and carries over every listed fund with converted terms ([04-pricing.md](04-pricing.md#parameters-per-fund)). **Run on 23 December 2026**; the steps stay here as the record and the way back.
 
-The web app in this repository reads the new contract shapes, and the live site reads the old ones. Release both together.
+The web app must be released together with the contracts, because each version reads different contract shapes.
 
 1. On the old vault, settle every claim that is due, then withdraw the liquidity. The script stops if the sleeve still holds anything.
 2. Dry run, from `contracts/`. It sends nothing and writes no deployment file:
@@ -72,7 +72,7 @@ The web app in this repository reads the new contract shapes, and the live site 
 6. Run `pnpm sync-addresses` in `web/`, update the six `NEXT_PUBLIC_*` addresses and `ARC_DEPLOY_BLOCK` in Vercel, and deploy the web app.
 7. Check a quote, a small ACREDd sale and its settlement 15 to 20 minutes later. Then update the addresses in these docs and the README.
 
-Going back means restoring the old Vercel addresses and the previous web deployment, and calling `sleeve.setVault(<old vault>)` as owner. The old contracts are not changed, apart from the sleeve. The app then shows only the contracts it points at, so sales made on the other set drop out of the Book and My sales. They can still be settled by address.
+Going back means restoring the old Vercel addresses and the previous web deployment, and calling `sleeve.setVault(0x76220DFf1528834388A72cF6293C5791E562803b)` as owner. The old contracts are not changed, apart from the sleeve. The app then shows only the contracts it points at, so sales made on the other set drop out of the Book and My sales. They can still be settled by address.
 
 ### Redeploying only the Vault (fees)
 
@@ -89,13 +89,13 @@ FundRegistry already holds its maximum of ten funds, so a new listing needs a ne
 Nothing in this repository settles claims automatically. After a claim's payout date someone must call:
 
 ```bash
-cast send 0x76220DFf1528834388A72cF6293C5791E562803b "settle(uint256)" <claimId> \
+cast send 0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA "settle(uint256)" <claimId> \
   --rpc-url https://rpc.testnet.arc.io --private-key $OPS_PRIVATE_KEY
 ```
 
 A fund that is paying in parts turns one claim into another on the next payout date, so each round needs its own `settle`. The new claim id is in the Vault's `ClaimRolled` event.
 
-Claims the previous vault (`0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0`) bought before 15 December 2026 are settled on that address the same way.
+Claims the oldest vault still in use (`0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0`) bought before 15 December 2026 are settled on that address the same way.
 
 `settle` is permissionless. It reverts with `NotDue` before the payout date, `NotHeld` if the vault has no position, and (through IssuerStub) if the issuer is failed, the NAV is missing or stale, or the stub cannot pay. Claim ids come from the Book (`claimId` column), the `ClaimSold` events, or `ClaimToken.claimId(fund, settleAt)`.
 

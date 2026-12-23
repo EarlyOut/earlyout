@@ -1,7 +1,5 @@
 # 04. Pricing
 
-> **Not deployed yet (23 December 2026).** This page describes the contracts in this repository, which add payout gates, part payments, late claims and risk-based pricing. The contracts live on Arc testnet are the previous version. [09-deployment-and-operations.md](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) has the rollout steps.
-
 The seller receives the claim's value at NAV, minus a spread made of five named terms and Earlyout's fee. The contract returns every term, and the app shows them before the seller signs.
 
 ```
@@ -76,8 +74,6 @@ Globals: `baseBps = 50`, `utilSlopeBps = 300`, `moneyBps = 500`. `DeployGates.s.
 | CASH+, Treasury+ | 1 day | 1 h | 96 h | 25 | 40 | 9000 | No |
 
 These are testnet settings chosen by us. They have not been calibrated against real fund history.
-
-The live contracts still use the old terms (ACRED: `volBps` 800, flat `creditBps` 150) and the old formula, `base + usage + volBps × √years + credit + fee`.
 
 The 96-hour `maxAge` comes from the original spec: the feeds have 24 to 27 hour heartbeats and may skip weekends, so a tighter limit would halt every Monday.
 

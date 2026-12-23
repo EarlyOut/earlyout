@@ -74,7 +74,6 @@ The redesign revives it as **whole claims only**: a buy takes an entire claim, s
 
 | Item | Source |
 |---|---|
-| Deploy gates, part payments, late claims and the new pricing (built and tested, not deployed) | [09-deployment-and-operations.md](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) |
 | Calibrate the pricing terms on real fund history | [10-security.md](10-security.md) |
 | Move NAV delivery from the ops wallet to a decentralised oracle forwarder | [05-oracle.md](05-oracle.md) |
 | A keeper that settles claims at maturity | README "Honest limits" |

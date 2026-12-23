@@ -14,7 +14,7 @@ NEW_OWNER=0x... DEMO_HOLDER=0x... EXPOSURE_CAP_USDC=20 VAULT_SEED_USDC=5 ISSUER_
 forge script script/Deploy.s.sol --rpc-url arc_testnet --broadcast --private-key $DEPLOYER_PRIVATE_KEY
 ```
 
-To move the live testnet deployment to this version, use `script/DeployGates.s.sol`. It has not been run yet; the steps are in `../projectDocs/09-deployment-and-operations.md`.
+The live testnet deployment was moved to this version on 23 December 2026 with `script/DeployGates.s.sol`; the steps are in `../projectDocs/09-deployment-and-operations.md`.
 
 Addresses are written to `deployments/arc-testnet.json`; `pnpm sync-addresses` in `../web` copies them into the app's env.
 

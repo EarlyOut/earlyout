@@ -26,7 +26,7 @@ The original spec named distributors and issuers as the customer; the redesign s
    - the wrapper mints an ERC-1155 claim whose id is `keccak256(abi.encode(fund, settleAt))`;
    - the vault re-checks the quote, takes the claim and sends USDC to the seller.
 4. The sale appears on the public Book (`/book`), which reads the Vault's `ClaimSold` logs on Arc. It drops off once the Vault no longer holds the claim.
-5. The vault carries the claim at a value that rises from its cost to the payout date. On or after the payout date anyone can call `Vault.settle(claimId)`: the wrapper collects USDC from the issuer at the current NAV and the vault redeems its claims. The spread, less Earlyout's performance fee, is LP profit. In the version not deployed yet, a fund may pay part, and the rest becomes a claim on the next payout date.
+5. The vault carries the claim at a value that rises from its cost to the payout date. On or after the payout date anyone can call `Vault.settle(claimId)`: the wrapper collects USDC from the issuer at the current NAV and the vault redeems its claims. The spread, less Earlyout's performance fee, is LP profit. A fund may pay part, and the rest becomes a claim on the next payout date.
 6. If the issuer fails before payout, the oracle reports it, every quote for that fund turns HALT, and anyone can call `markImpaired(fund)` to write the fund's claims down to their recovery value, which moves every LP's share price in one transaction.
 
 ## Verdicts
@@ -36,7 +36,7 @@ Every quote returns exactly one verdict and, unless it is BUY, a reason string. 
 | Verdict | Meaning | Reasons |
 |---|---|---|
 | BUY | The vault buys at the shown price | (none) |
-| REFUSE | The vault will not buy this sale, but the fund is healthy | Fund not listed, amount is zero, claim is already due, spread too wide, over the fund cap, vault short of USDC. Not deployed yet: fund has paused payouts, fund is late to pay |
+| REFUSE | The vault will not buy this sale, but the fund is healthy | Fund not listed, amount is zero, claim is already due, spread too wide, over the fund cap, vault short of USDC, fund has paused payouts, fund is late to pay |
 | HALT | Trading in this fund is stopped | Issuer reports failure, NAV is stale, fund is impaired |
 
 ## Funds

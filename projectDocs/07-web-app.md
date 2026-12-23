@@ -1,7 +1,5 @@
 # 07. Web app
 
-> The web app in this repository reads contracts that are not deployed yet, so chain mode needs the [rollout](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) first. Mock mode works now. The live site runs the previous version.
-
 `web/` is a Next.js 16.4.5 app (App Router, React 19.3, Tailwind CSS v4, wagmi 3 and viem 2, TanStack Query 5, `motion`, `lucide-react`). It holds three things:
 
 - the marketing site, route group `src/app/(site)`;
@@ -130,7 +128,7 @@ The QueryClient (`components/Providers.tsx`) uses `staleTime` 10 s, 4 retries wi
 
 `lib/site.ts` holds the site address (`https://earlyout.app`) and every outside link used more than once. `www.earlyout.app` and `earlyout.vercel.app` forward every page to it (`next.config.ts`); `/api/*` answers on all three.
 
-Each page sets its title, description, canonical address and share card through `pageMeta` (`lib/pageMeta.ts`). Screens that are client components do it in a small `layout.tsx` beside them. A new page goes in `PUBLIC_ROUTES`, which feeds the sitemap; one that only matters to its own wallet also goes in `PRIVATE_ROUTES`, which keeps it out of search. `e2e/seo.spec.ts` checks all of this.
+Each page sets its title, description, canonical address and share card through `pageMeta` (`lib/pageMeta.ts`). Screens that are client components do it in a small `layout.tsx` beside them. A new page goes in `PUBLIC_ROUTES`, which feeds the sitemap; one that should stay out of search (a wallet's own page, or a screen of live figures) also goes in `NOINDEX_ROUTES`. `e2e/seo.spec.ts` checks all of this.
 
 ## Server modules
 

@@ -14,8 +14,8 @@ Built at ETHGlobal Mumbai 2026, from scratch.
 | Arc Studio project | https://studio.arc.io/app/b9396e35-441e-4180-9444-965d2ad5dc59 |
 | Repository | https://github.com/EarlyOut/earlyout |
 | ETHGlobal showcase and demo video | https://ethglobal.com/showcase/earlyout-sa4m0 |
-| Vault contract | [`0x76220DFf1528834388A72cF6293C5791E562803b`](https://explorer.testnet.arc.io/address/0x76220DFf1528834388A72cF6293C5791E562803b) (with fees, since 15 December 2026; the earlier vault [`0xa788e0…`](https://explorer.testnet.arc.io/address/0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0) only settles its open claims) |
-| Example transaction | A sale paid in USDC in one transaction, with the 0.5% sale fee sent to the treasury (`SaleFeePaid`): [`0x2c6e4e…`](https://explorer.testnet.arc.io/tx/0x2c6e4e9b9d0254217ddd8ef87013846f9553f489744b78fd1a5cb19892725a28) |
+| Vault contract | [`0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA`](https://explorer.testnet.arc.io/address/0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA) (since 23 December 2026) |
+| Example transaction | A sale on the previous vault, paid in USDC in one transaction, with the 0.5% sale fee sent to the treasury (`SaleFeePaid`): [`0x2c6e4e…`](https://explorer.testnet.arc.io/tx/0x2c6e4e9b9d0254217ddd8ef87013846f9553f489744b78fd1a5cb19892725a28) |
 | Builders | Satyam Sharma: GitHub [@SatyamDev803](https://github.com/SatyamDev803), X [@Satyam_S1603](https://x.com/Satyam_S1603) · Carol Franco De la Quintana (Dex): GitHub [@dexalien](https://github.com/dexalien), X [@dextroalien](https://x.com/dextroalien) · Shreyas Thakur: GitHub [@ShreyasThakur0809](https://github.com/ShreyasThakur0809), X [@Shreyas__Thakur](https://x.com/Shreyas__Thakur) |
 
 Arc reviewers: every item Arc asks for is mapped in [Arc submission checklist](#arc-submission-checklist).
@@ -37,16 +37,16 @@ Arc reviewers: every item Arc asks for is mapped in [Arc submission checklist](#
 | Verdict | When |
 |---|---|
 | BUY | The vault buys at the shown price |
-| REFUSE | Over the fund's exposure cap, the vault lacks idle USDC, or the claim is already due |
+| REFUSE | Over the fund's exposure cap, the vault lacks idle USDC, the claim is already due, or the fund has paused payouts or is late to pay |
 | HALT | The issuer reports failure, the NAV is stale, or the fund is impaired |
 
-Spread = base + vault usage + volatility × √(time to payout) + issuer credit + Earlyout fee. Every term is on screen before the seller signs.
+Spread = base + vault usage + waiting time + fund risk + price age + Earlyout fee. Every term is on screen before the seller signs. Waiting time and fund risk grow with the expected wait, and an old NAV costs more. The formulas are in [`projectDocs/04-pricing.md`](projectDocs/04-pricing.md).
 
-**Next version, in this repository but not deployed yet.** It handles a fund that limits redemptions: part payments roll to the next payout date, prices reflect the longer wait, and late claims are marked down in steps. Fund risk and the cost of money grow with the wait, and an old NAV costs more. The formula above and the live site are the current version; the new one is in [`projectDocs/04-pricing.md`](projectDocs/04-pricing.md).
+**Funds that limit redemptions.** A fund can pay part of a claim and roll the rest to the next payout date. Prices then reflect the longer wait, and late claims are marked down in steps.
 
 **How Earlyout earns.** Two fees, both on chain and both paid to the Earlyout treasury:
 
-- **Sale fee, 0.5% of the claim's value.** A fifth spread term the seller pays, sent to the treasury in the same transaction as the sale (`SaleFeePaid`). Liquidity providers earn exactly what they would without it.
+- **Sale fee, 0.5% of the claim's value.** The last spread term, paid by the seller, sent to the treasury in the same transaction as the sale (`SaleFeePaid`). Liquidity providers earn exactly what they would without it.
 - **Performance fee, 10% of each claim's realised gain.** Paid at `settle` (`PerformanceFeePaid`). The vault accrues each claim toward its value net of this fee, so the LP share price never counts money owed to Earlyout. No fee on a loss or on an impaired fund.
 
 Both rates are owner-set within caps fixed in code (200 bps and 30%). They are testnet settings and unaudited; the sale fee is not refunded if a fund is later impaired.
@@ -98,7 +98,7 @@ Every balance in Earlyout is USDC on Arc (`0x3600...0000`, 6 decimals).
 
 - **Multi-step settlement in one transaction.** `depositAndSell` takes the seller's fund tokens, files the redemption with the issuer, mints the claim, and has the Vault pay the seller USDC, all in one call. A `minPayout` guard reverts if the price moved.
 - **Conditional flows on chain.** Every quote runs the same checks before any USDC moves: HALT if the issuer failed, the NAV is stale or the fund is impaired; REFUSE if the purchase would pass the fund's exposure cap or the vault's idle USDC, or if the claim is already due; otherwise BUY.
-- **Stablecoin accounting in `totalAssets()`.** Claims are carried at their USDC cost until `settle` collects the full amount from the issuer, so the LP share price moves only on USDC that has actually arrived. Idle USDC is tracked apart from USDC tied up in claims, and withdrawals are capped at idle USDC, so claims are never sold to pay an LP out.
+- **Stablecoin accounting in `totalAssets()`.** Each claim's value rises from its USDC cost toward its payout, net of Earlyout's fee, and is marked down when the fund is late or impaired. Idle USDC is tracked apart from USDC tied up in claims, and withdrawals are capped at idle USDC, so claims are never sold to pay an LP out.
 - **One-transaction write-down.** When the oracle reports a failed issuer, `markImpaired` writes that fund's claims down to their recovery value for every LP at once, and LP deposits and withdrawals pause until it is marked.
 - **Reusable by other builders.** Nothing is ACRED-specific: any fund that redeems on a schedule can be listed in FundRegistry with its own payout delay, window, volatility, credit spread and USDC cap. Ten funds are listed today.
 
@@ -182,7 +182,7 @@ Every item in Arc's judging email, and where to find it.
 | Video walkthrough | https://ethglobal.com/showcase/earlyout-sa4m0: a live sale on Arc, the verdicts, the vault, and Arc Studio |
 | Public builder profiles | Satyam Sharma: GitHub [@SatyamDev803](https://github.com/SatyamDev803), X [@Satyam_S1603](https://x.com/Satyam_S1603). Carol Franco De la Quintana (Dex): GitHub [@dexalien](https://github.com/dexalien), X [@dextroalien](https://x.com/dextroalien). Shreyas Thakur: GitHub [@ShreyasThakur0809](https://github.com/ShreyasThakur0809), X [@Shreyas__Thakur](https://x.com/Shreyas__Thakur) |
 | Contract addresses | [Contracts](#contracts-arc-testnet-chain-5042002), and `contracts/deployments/*.json` |
-| Example transaction | A sale paid in USDC in one transaction: [`0x12aefa…`](https://explorer.testnet.arc.io/tx/0x12aefa9df1553daadc4c026566387f0fdde7cf9af6a0153a5eac5e141973a5ee). More in [Proof](#proof) |
+| Example transaction | A sale on the previous vault, paid in USDC in one transaction: [`0x12aefa…`](https://explorer.testnet.arc.io/tx/0x12aefa9df1553daadc4c026566387f0fdde7cf9af6a0153a5eac5e141973a5ee). More in [Proof](#proof) |
 
 ### Requirements
 
@@ -214,14 +214,16 @@ Proof on Arc testnet:
 
 | Contract | Address | Job |
 |---|---|---|
-| FundRegistry | [`0x634697188F17eC1064f6e9A0aE000a504983dCe4`](https://explorer.testnet.arc.io/address/0x634697188F17eC1064f6e9A0aE000a504983dCe4) | Listed funds and their terms |
+| FundRegistry | [`0x0839ad31271689Ed276A3Ce937BF09B88860332b`](https://explorer.testnet.arc.io/address/0x0839ad31271689Ed276A3Ce937BF09B88860332b) | Listed funds and their terms |
 | NavOracle | [`0xCd55924a73771d508887905473d93B981ac4A08b`](https://explorer.testnet.arc.io/address/0xCd55924a73771d508887905473d93B981ac4A08b) | NAV, timestamp and issuer status, written by the ops wallet |
-| IssuerStub | [`0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe`](https://explorer.testnet.arc.io/address/0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe) | Stand-in issuer: queues redemptions, pays NAV after the delay |
-| ClaimToken | [`0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090`](https://explorer.testnet.arc.io/address/0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090) | ERC-1155 claims, allowlisted transfers |
-| ClaimWrapper | [`0xfc7E6ECF94e88E050c73733aC3cf03f831115952`](https://explorer.testnet.arc.io/address/0xfc7E6ECF94e88E050c73733aC3cf03f831115952) | deposit, depositAndSell, collect, redeem |
+| IssuerStub | [`0x95678d06A78cd4A19e4C7e8A47924be4cEa497f3`](https://explorer.testnet.arc.io/address/0x95678d06A78cd4A19e4C7e8A47924be4cEa497f3) | Stand-in issuer: queues redemptions, pays NAV after the delay |
+| ClaimToken | [`0x5bF07d43470Bf133691431cd66448a82B870b039`](https://explorer.testnet.arc.io/address/0x5bF07d43470Bf133691431cd66448a82B870b039) | ERC-1155 claims, allowlisted transfers |
+| ClaimWrapper | [`0x43337BcBeeb178809Af1c019527e9aE7c6A9e866`](https://explorer.testnet.arc.io/address/0x43337BcBeeb178809Af1c019527e9aE7c6A9e866) | deposit, depositAndSell, collect, redeem |
+| ClaimPricer | [`0xC3f02B115FB2d823E1a36e12b25f1ff1d639F871`](https://explorer.testnet.arc.io/address/0xC3f02B115FB2d823E1a36e12b25f1ff1d639F871) | Prices, buyer value and markdowns for late funds |
 | UsycSleeve | [`0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277`](https://explorer.testnet.arc.io/address/0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277) | Idle vault USDC held as USYC through Circle's Teller |
-| Vault | [`0x76220DFf1528834388A72cF6293C5791E562803b`](https://explorer.testnet.arc.io/address/0x76220DFf1528834388A72cF6293C5791E562803b) | quote, quoteFund, sell, buy, settle, markImpaired, fees |
-| Vault (previous, no fees) | [`0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0`](https://explorer.testnet.arc.io/address/0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0) | settles the claims it bought before 15 December 2026 |
+| Vault | [`0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA`](https://explorer.testnet.arc.io/address/0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA) | quote, quoteFund, sell, buy, settle, markImpaired, fees |
+| Vault (previous) | [`0x76220DFf1528834388A72cF6293C5791E562803b`](https://explorer.testnet.arc.io/address/0x76220DFf1528834388A72cF6293C5791E562803b) | Replaced on 23 December 2026 |
+| Vault (older, no fees) | [`0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0`](https://explorer.testnet.arc.io/address/0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0) | settles the claims it bought before 15 December 2026 |
 | ACRED (stand-in) | [`0xCd5DE841b0f781A866cA6E978A19d6d5431683E2`](https://explorer.testnet.arc.io/address/0xCd5DE841b0f781A866cA6E978A19d6d5431683E2) | 90-day payout, 1-day window |
 | ACREDd (demo window) | [`0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F`](https://explorer.testnet.arc.io/address/0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F) | 15-minute payout, 5-minute window |
 | JAAA (stand-in) | [`0x7ED73c4653aCf10830f2c5811349bc1d6bF012e1`](https://explorer.testnet.arc.io/address/0x7ED73c4653aCf10830f2c5811349bc1d6bF012e1) | 7-day payout; NAV from its Chainlink feed |
@@ -272,7 +274,7 @@ cd web && cp .env.example .env.local   # fill in addresses, or NEXT_PUBLIC_MODE=
 pnpm install && pnpm dev
 ```
 
-Contracts: install the dependencies first (`cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git`, as CI does), then `forge test`. Note `Vault.sell(claimId, amount, minPayout, receiver)` takes a fourth argument, and `ClaimSold` emits `receiver`. The web app on `main` expects the next version of the contracts, so use mock mode until they are deployed. Deploy: `forge script script/Deploy.s.sol --rpc-url arc_testnet --broadcast` with `NEW_OWNER` set.
+Contracts: install the dependencies first (`cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git`, as CI does), then `forge test`. Note `Vault.sell(claimId, amount, minPayout, receiver)` takes a fourth argument, and `ClaimSold` emits `receiver`. Deploy: `forge script script/Deploy.s.sol --rpc-url arc_testnet --broadcast` with `NEW_OWNER` set.
 
 Try it as a judge: open the [Sell](https://earlyout.app/sell) screen, connect a wallet on Arc testnet, press **Try as judge** to receive demo fund tokens and gas, sell 0.001 ACRED, then open the [Book](https://earlyout.app/book).
 
