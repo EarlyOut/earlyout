@@ -6,6 +6,7 @@ import {DeployGates, IRegistryBeforeGates} from "../script/DeployGates.s.sol";
 import {FundRegistry} from "../src/FundRegistry.sol";
 import {FundToken} from "../src/FundToken.sol";
 import {UsycSleeve} from "../src/UsycSleeve.sol";
+import {Vault} from "../src/Vault.sol";
 import {MockUsyc, MockTeller} from "./mocks/UsycMocks.sol";
 
 /// @dev Stands in for the registry on Arc before gates: the old terms, for two funds.
@@ -39,6 +40,29 @@ contract DeployGatesTest is Base, DeployGates {
         assertEq(vm.parseJsonAddress(next, ".NavOracle"), vm.parseJsonAddress(old, ".NavOracle"));
         assertEq(vm.parseJsonUint(next, ".chainId"), 5042002);
         assertEq(vm.parseJsonUint(next, ".block"), block.number);
+    }
+
+    function checkOldIssuer(string memory json, Kept memory k) external view {
+        _checkOldIssuer(json, k, k.registry.funds());
+    }
+
+    /// The first rollout left claims behind that the old issuer had no money for.
+    function test_stopsWhenTheOldIssuerCannotPayTheOldVaults() public {
+        RegistryBeforeGates old = new RegistryBeforeGates();
+        old.add(address(fundA), 90 days, 1 days, 800, 150, "ACRED");
+        Kept memory k = Kept(usdc, old, oracle, UsycSleeve(address(0)));
+        Vault empty = new Vault(usdc, registry, oracle, claims, wrapper, pricer);
+        string memory json = string.concat(
+            '{"IssuerStub":"', vm.toString(address(issuer)), '","VaultV1":"', vm.toString(address(vault)),
+            '","Vault":"', vm.toString(address(empty)), '"}'
+        );
+        sellA(1e18); // held by the older vault, not the current one
+        uint256 cost = vault.deployedUsdc();
+        deal(address(usdc), address(issuer), cost - 1);
+        vm.expectRevert("old issuer cannot pay the claims the old vaults hold: fund it first");
+        this.checkOldIssuer(json, k);
+        deal(address(usdc), address(issuer), cost);
+        this.checkOldIssuer(json, k);
     }
 
     function test_upgradeThenAGatedClaimPaysInRounds() public {

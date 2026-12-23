@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Script, console} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {FundToken} from "../src/FundToken.sol";
 import {FundRegistry} from "../src/FundRegistry.sol";
@@ -12,12 +13,18 @@ import {ClaimWrapper} from "../src/ClaimWrapper.sol";
 import {ClaimPricer} from "../src/ClaimPricer.sol";
 import {Vault} from "../src/Vault.sol";
 
-/// Deploys Earlyout to Arc testnet.
+/// Deploys a whole new Earlyout to Arc testnet, with no USYC sleeve. It refuses to
+/// run while deployments/arc-testnet.json exists: that file is the only record of
+/// the live contracts and of older vaults that still hold claims. To start over,
+/// rename it first. To change a live deployment, use DeployVault instead.
 /// Env: NEW_OWNER (takes ownership and the oracle forwarder role after deploy),
 ///      DEMO_HOLDER (gets demo fund tokens), EXPOSURE_CAP_USDC, VAULT_SEED_USDC,
-///      ISSUER_FUND_USDC (whole USDC, defaults 20 / 5 / 10), INITIAL_NAV_8DP (default 111377320000).
+///      ISSUER_FUND_USDC (whole USDC, defaults 20 / 0 / 0), INITIAL_NAV_8DP (default 111377320000).
+/// Keep the seed and the issuer funding at 0 on Arc, where forge cannot simulate
+/// USDC, and send both after the script.
 contract Deploy is Script {
     address constant USDC = 0x3600000000000000000000000000000000000000;
+    string constant RECORD = "./deployments/arc-testnet.json";
 
     struct Deployed {
         FundRegistry registry;
@@ -43,13 +50,14 @@ contract Deploy is Script {
     }
 
     function run() external {
+        _requireNoRecord(RECORD);
         Params memory p;
         p.deployer = msg.sender;
         p.newOwner = vm.envOr("NEW_OWNER", p.deployer);
         p.demoHolder = vm.envOr("DEMO_HOLDER", p.newOwner);
         p.cap = vm.envOr("EXPOSURE_CAP_USDC", uint256(20)) * 1e6;
-        p.seed = vm.envOr("VAULT_SEED_USDC", uint256(5)) * 1e6;
-        p.issuerFund = vm.envOr("ISSUER_FUND_USDC", uint256(10)) * 1e6;
+        p.seed = vm.envOr("VAULT_SEED_USDC", uint256(0)) * 1e6;
+        p.issuerFund = vm.envOr("ISSUER_FUND_USDC", uint256(0)) * 1e6;
         p.nav8 = vm.envOr("INITIAL_NAV_8DP", uint256(111377320000));
         p.navUpdatedAt = uint64(vm.envOr("INITIAL_NAV_UPDATED_AT", block.timestamp));
 
@@ -61,6 +69,10 @@ contract Deploy is Script {
         vm.stopBroadcast();
 
         _write(d, p);
+    }
+
+    function _requireNoRecord(string memory path) internal view {
+        require(!vm.exists(path), string.concat(path, " records a deployment: rename it first"));
     }
 
     function _deploy(Params memory p) internal returns (Deployed memory d) {
@@ -138,7 +150,8 @@ contract Deploy is Script {
         vm.serializeAddress(json, "FundB_ACREDd", address(d.fundB));
         vm.serializeAddress(json, "owner", p.newOwner);
         string memory out = vm.serializeAddress(json, "deployer", p.deployer);
-        vm.writeJson(out, "./deployments/arc-testnet.json");
+        // A dry run only predicts addresses, so it leaves no file behind.
+        if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast)) vm.writeJson(out, RECORD);
 
         console.log("FUND_REGISTRY=%s", address(d.registry));
         console.log("NAV_ORACLE=%s", address(d.oracle));

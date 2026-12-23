@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {Script, console} from "forge-std/Script.sol";
+import {console} from "forge-std/Script.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {FundToken} from "../src/FundToken.sol";
@@ -13,6 +13,7 @@ import {ClaimWrapper} from "../src/ClaimWrapper.sol";
 import {ClaimPricer} from "../src/ClaimPricer.sol";
 import {UsycSleeve} from "../src/UsycSleeve.sol";
 import {Vault} from "../src/Vault.sol";
+import {VaultRecord} from "./VaultRecord.sol";
 
 /// @dev FundRegistry as deployed before gates: the shape its terms are read in.
 interface IRegistryBeforeGates {
@@ -39,11 +40,12 @@ interface IRegistryBeforeGates {
 ///
 /// Run it with the owner's key. It moves no USDC, because forge cannot simulate
 /// Arc's USDC: withdraw from the old vault before it, fund the new vault and
-/// issuer after it. The old contracts stay deployed and still settle old claims.
+/// issuer after it. The old contracts stay deployed and still settle old claims,
+/// so it stops if the old issuer holds less USDC than the vaults paid for theirs.
 /// The new addresses go to deployments/arc-testnet.next.json for review.
 /// Env: PROTOCOL_BPS (50), PERFORMANCE_BPS (1000), TREASURY (the signer),
 ///      EXPOSURE_CAP_USDC (whole USDC per fund, 20).
-contract DeployGates is Script {
+contract DeployGates is VaultRecord {
     struct Kept {
         IERC20 usdc;
         IRegistryBeforeGates registry;
@@ -90,6 +92,7 @@ contract DeployGates is Script {
         for (uint256 i; i < funds.length; ++i) {
             require(FundToken(funds[i]).owner() == msg.sender, "signer must own every fund token");
         }
+        _checkOldIssuer(json, k, funds);
 
         vm.startBroadcast();
         d = _deploy(k, s, msg.sender);
@@ -101,6 +104,26 @@ contract DeployGates is Script {
         }
         vm.writeJson(_record(json, d), "./deployments/arc-testnet.next.json");
         console.log("Wrote deployments/arc-testnet.next.json. Check it, then move it over arc-testnet.json.");
+    }
+
+    /// @dev The old issuer has no list of what it owes, so this checks the least it
+    ///      can be, what the recorded vaults paid for claims they still hold, and
+    ///      reports the most: every unit ever redeemed, at NAV. Claims held by
+    ///      others lie in between and have to be looked up.
+    function _checkOldIssuer(string memory json, Kept memory k, address[] memory funds) internal view {
+        uint256 least = Vault(vm.parseJsonAddress(json, ".Vault")).deployedUsdc();
+        for (uint256 n = 1; vm.keyExistsJson(json, string.concat(".", _vaultKey(n))); ++n) {
+            least += Vault(vm.parseJsonAddress(json, string.concat(".", _vaultKey(n)))).deployedUsdc();
+        }
+        address issuer = vm.parseJsonAddress(json, ".IssuerStub");
+        uint256 most;
+        for (uint256 i; i < funds.length; ++i) {
+            (uint256 nav,,) = k.oracle.getNav(funds[i]);
+            most += FundToken(funds[i]).balanceOf(issuer) * nav / 1e30;
+        }
+        uint256 held = k.usdc.balanceOf(issuer);
+        console.log("Old issuer, USDC (6dp): holds %s, owes at least %s, at most %s", held, least, most);
+        require(held >= least, "old issuer cannot pay the claims the old vaults hold: fund it first");
     }
 
     function _deploy(Kept memory k, Settings memory s, address operator) internal returns (Deployed memory d) {
