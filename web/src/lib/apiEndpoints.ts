@@ -13,7 +13,7 @@ export const API_ENDPOINTS: Endpoint[] = [
   {
     method: "GET",
     path: "/api/quote",
-    purpose: "The Vault's own quote for a fund and amount: verdict, reason, the four terms, payout.",
+    purpose: "The Vault's own quote for a fund and amount: verdict, reason, every price term, payout.",
     example: "/api/quote?fund=0x8d9F…06F&amount=1000000000000000",
   },
   {

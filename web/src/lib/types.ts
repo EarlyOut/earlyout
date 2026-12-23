@@ -13,10 +13,14 @@ export type Fund = {
   settlementDelay: number;
   window: number;
   maxAge: number;
-  capUsdc: bigint;
+  capUsdc: bigint; // the limit in force: the lower one while the fund pays in parts
   deployedUsdc: bigint;
   volBps: number;
-  creditBps: number;
+  creditBps: number; // a year
+  staleBpsPerDay: number;
+  rollPeriod: number; // seconds between payout rounds after the first
+  fillBps: number; // share of a claim each round is expected to pay; 10,000 is all of it, 0 is paused
+  lateClaims: number; // claims the fund has not paid on time; deposits pause while there are any
 };
 
 export type Quote = {
@@ -28,11 +32,13 @@ export type Quote = {
   utilBps: number;
   timeBps: number;
   creditBps: number;
-  protocolBps: number; // Earlyout's sale fee, a fifth term the seller pays
+  staleBps: number; // for the age of the NAV
+  protocolBps: number; // Earlyout's sale fee, paid by the seller on top
   payout: bigint;
   saleFee: bigint; // that fee in USDC, 6dp
   capacityLeft: bigint;
-  settleAt: number;
+  settleAt: number; // the first payout
+  expectedWait: number; // seconds the money is expected to be out on average, later rounds included
   value: bigint; // amount at NAV, 6dp
 };
 
@@ -45,6 +51,7 @@ export type VaultState = {
   shareDecimals: number;
   baseBps: number; // FundRegistry globals: the vault-wide spread terms
   utilSlopeBps: number;
+  moneyBps: number; // yearly cost of money
   protocolBps: number; // Earlyout's sale fee, set on the Vault
   performanceBps: number; // Earlyout's share of each claim's gain, set on the Vault
 };
@@ -60,10 +67,11 @@ export type Account = {
   claimAllowlisted: boolean; // may hold claims, so may buy one from the vault
 };
 
-export type Receipt = { hash: Hex; claimId?: bigint; payout?: bigint };
+/// `rolled`: units a redemption did not pay yet, now a claim on the next payout date.
+export type Receipt = { hash: Hex; claimId?: bigint; payout?: bigint; rolled?: bigint };
 
-/// What the vault holds in one claim id, priced for a buyer: NAV minus the
-/// time and credit terms for the time left. The buyer collects full NAV at payout.
+/// What the vault holds in one claim id, priced for a buyer: NAV minus the time
+/// and credit terms for the time left, and never below what the pool carries it at.
 export type ClaimPosition = {
   claimId: bigint;
   fund: Address;
@@ -74,9 +82,11 @@ export type ClaimPosition = {
   nav: bigint; // 18dp
   timeBps: number;
   creditBps: number;
+  expectedWait: number; // seconds until a buyer is paid on average, later rounds included
+  fillBps: number; // the fund's, as in Fund
   amount: bigint; // units priced (18dp)
   price: bigint; // USDC a buyer pays for `amount` (6dp)
-  value: bigint; // `amount` at NAV (6dp), what the issuer pays at payout
+  value: bigint; // `amount` at NAV (6dp), what the issuer owes for it
   verdict: Verdict; // HALT blocks buying too
   reason: string;
 };
@@ -114,6 +124,13 @@ export function roundUpToWindow(t: number, window: number) {
   return window === 0 ? t : Math.ceil(t / window) * window;
 }
 
-export function bpsSum(q: Pick<Quote, "baseBps" | "utilBps" | "timeBps" | "creditBps"> & { protocolBps?: number }) {
-  return q.baseBps + q.utilBps + q.timeBps + q.creditBps + (q.protocolBps ?? 0);
+type QuoteTerms = Pick<Quote, "baseBps" | "utilBps" | "timeBps" | "creditBps" | "staleBps">;
+
+/// The parts of the discount in the order of TERM_LABELS, without the Earlyout fee.
+export function termList(q: QuoteTerms): [number, number, number, number, number] {
+  return [q.baseBps, q.utilBps, q.timeBps, q.creditBps, q.staleBps];
+}
+
+export function bpsSum(q: QuoteTerms & { protocolBps?: number }) {
+  return termList(q).reduce((a, b) => a + b, q.protocolBps ?? 0);
 }

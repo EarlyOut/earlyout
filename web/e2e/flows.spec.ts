@@ -13,6 +13,8 @@ test.describe("Sell", () => {
       await expect(page.getByText(term, { exact: true })).toBeVisible();
     }
 
+    await expect(page.getByText(/^Price age\s*Fund price updated/)).toBeVisible();
+
     const sell = page.getByRole("button", { name: /^Sell for \$/ });
     await expect(sell).toBeEnabled();
     await sell.click();
@@ -52,6 +54,49 @@ test.describe("Sell", () => {
     await page.getByLabel(/Amount in/).fill("0.01");
     await expect(page.getByText("Pays within a week")).toBeVisible();
     await expect(page.getByText(/a year/)).toHaveCount(0);
+  });
+});
+
+test.describe("A fund paying in parts", () => {
+  test("still buys, at a lower price, and says why", async ({ page }) => {
+    const price = async (path: string) => {
+      await page.goto(path);
+      await page.getByRole("radio", { name: /^ACRED,/ }).click();
+      await page.getByLabel(/Amount in/).fill("0.005");
+      const sell = page.getByRole("button", { name: /^Sell for \$/ });
+      await expect(sell).toBeEnabled();
+      return Number((await sell.textContent())!.replace(/[^0-9.]/g, ""));
+    };
+    const normal = await price("/sell");
+    await expect(page.getByText(/paying redemptions in parts/)).toHaveCount(0);
+    const gated = await price("/sell?gated");
+    expect(gated).toBeLessThan(normal);
+    await expect(page.getByText(/paying redemptions in parts/)).toBeVisible();
+    await expect(page.getByText(/You skip an average wait of about 27\d days/)).toBeVisible();
+    await expect(page.getByText("First payout", { exact: true })).toBeVisible();
+  });
+
+  test("pauses deposits once the pool holds one of its claims", async ({ page, isMobile }) => {
+    test.skip(isMobile || page.viewportSize()!.width < 1024, "moves between screens by the desktop sidebar");
+    await page.goto("/sell?gated");
+    await page.getByRole("radio", { name: /^ACRED,/ }).click();
+    await page.getByLabel(/Amount in/).fill("0.005");
+    await page.getByRole("button", { name: /^Sell for \$/ }).click();
+    await expect(page.getByRole("dialog", { name: "Sold" })).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("link", { name: "Vault", exact: true }).first().click();
+    await expect(page.getByText(/Deposits are paused because ACRED is paying late or in parts/)).toBeVisible();
+  });
+
+  test("a buyer sees the longer wait", async ({ page }) => {
+    await page.goto("/buy?gated");
+    await page.getByRole("radio", { name: /^ACRED claim, 0.03|^ACRED claim, 0.02/ }).click();
+    await expect(page.getByText(/your money comes back over several dates/)).toBeVisible();
+  });
+
+  test("the unpaid part of a claim stays in the book", async ({ page }) => {
+    await page.goto("/book");
+    await expect(page.getByText("Unpaid rest").filter({ visible: true })).toHaveCount(1);
   });
 });
 

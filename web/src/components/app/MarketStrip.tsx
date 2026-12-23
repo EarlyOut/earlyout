@@ -14,13 +14,15 @@ export function MarketStrip({ scope }: { scope: NavGroup }) {
   const now = useNow();
   const lead = funds?.find((f) => f.symbol === "ACRED") ?? funds?.[0];
   const failed = funds?.some((f) => f.status === 1 || f.impaired) ?? false;
+  const slow = funds?.some((f) => f.lateClaims > 0 || f.fillBps < 10_000) ?? false;
+  const health = !funds ? "…" : failed ? "Problem reported" : slow ? "Paying late or in parts" : "All healthy";
   const deployed = v && v.totalAssets > 0n ? Number((v.deployed * 10_000n) / v.totalAssets) : 0;
   const items: [string, ReactNode, string, string?][] = [];
   if (lead) {
     items.push(["nav", `${lead.symbol} price`, fmtNav(lead.nav)]);
     items.push(["age", "Updated", `${fmtDuration(Math.max(0, now - lead.navUpdatedAt))} ago`]);
   }
-  items.push(["issuer", "Funds", funds ? (failed ? "Problem reported" : "All healthy") : "…", failed ? "text-halt" : "text-buy"]);
+  items.push(["issuer", "Funds", health, failed ? "text-halt" : slow ? "text-refuse" : "text-buy"]);
   if (v && scope !== "Holders" && scope !== "Platforms") {
     items.push(["tvl", "Pool size", fmtUsdc(v.totalAssets)]);
     items.push(["util", "In use", fmtBps(deployed)]);

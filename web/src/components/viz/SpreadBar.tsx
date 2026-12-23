@@ -7,10 +7,10 @@ import { fmtBps } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TERM_COLORS, TERM_INK, TERM_NAMES, Tooltip, useWidth } from "./core";
 
-/// A tall segmented bar: the whole spread, split into its four terms.
+/// A tall segmented bar: the whole spread, split into its five terms.
 /// Each block's width is its share of the spread; a block too narrow for its
 /// label prints none (hover, focus and the accessible name still carry it).
-export function SpreadBar({ bps, legend = true, thin = false, className }: { bps: [number, number, number, number]; legend?: boolean; thin?: boolean; className?: string }) {
+export function SpreadBar({ bps, legend = true, thin = false, className }: { bps: [number, number, number, number, number]; legend?: boolean; thin?: boolean; className?: string }) {
   const reduce = useReducedMotion();
   const { ref, width } = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);

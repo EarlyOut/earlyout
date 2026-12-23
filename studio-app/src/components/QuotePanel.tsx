@@ -9,6 +9,8 @@ export interface QuoteData {
   utilBps: number
   timeBps: number
   creditBps: number
+  staleBps: number
+  protocolBps: number
   payout: bigint
   capacityLeft: bigint
 }
@@ -25,6 +27,8 @@ const TERMS = [
   { key: 'utilBps', label: 'Utilisation', opacity: 0.72 },
   { key: 'timeBps', label: 'Time to payout', opacity: 0.48 },
   { key: 'creditBps', label: 'Issuer credit', opacity: 0.28 },
+  { key: 'staleBps', label: 'NAV age', opacity: 0.18 },
+  { key: 'protocolBps', label: 'Earlyout fee', opacity: 0.1 },
 ] as const
 
 export function QuotePanel({ quote, hasAmount, isLoading, isError }: Props) {
@@ -52,7 +56,7 @@ export function QuotePanel({ quote, hasAmount, isLoading, isError }: Props) {
 
   const verdict = VERDICTS[quote.verdict] ?? VERDICTS[1]
   const tone = verdict.tone === 'success' ? 'var(--success)' : 'var(--danger)'
-  const total = quote.baseBps + quote.utilBps + quote.timeBps + quote.creditBps
+  const total = TERMS.reduce((sum, t) => sum + quote[t.key], 0)
 
   return (
     <div className="space-y-3" aria-live="polite">

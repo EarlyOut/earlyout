@@ -4,47 +4,18 @@ import { animate, motion, useInView, useMotionValue, useReducedMotion, useSpring
 import { COPY, TERM_LABELS } from "@/lib/copy";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fmtBps } from "@/lib/format";
-import { indicativeBid } from "@/lib/pricing";
-import type { Fund } from "@/lib/types";
+import { exampleTerms } from "@/lib/pricing";
 
-export type Params = { baseBps: number; utilBps: number; creditBps: number; volBps: number; protocolBps?: number };
-type Terms = { base: number; util: number; time: number; credit: number; fee: number; total: number };
-
-const DAY = 86400;
 const MAX_DAYS = 180;
 const HEIGHT = 200;
 const PAD = { l: 40, r: 16, t: 22, b: 26 };
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-/// The four spread terms for a claim paying out in `days`, from the vault's own
-/// quote formula (`indicativeBid`) so the explorer never drifts from the app.
-/// The time term is what the formula adds beyond the three flat terms.
-export function termsAt(days: number, p: Params): Terms {
-  const fund: Fund = {
-    address: "0x0000000000000000000000000000000000000000",
-    symbol: "",
-    name: "",
-    nav: 0n,
-    navUpdatedAt: 0,
-    status: 0,
-    impaired: false,
-    settlementDelay: Math.round(days * DAY),
-    window: 0,
-    maxAge: 0,
-    capUsdc: 0n,
-    deployedUsdc: 0n,
-    volBps: p.volBps,
-    creditBps: p.creditBps,
-  };
-  const fee = p.protocolBps ?? 0;
-  const { spreadBps } = indicativeBid(fund, 0, { baseBps: p.baseBps, utilBps: p.utilBps, protocolBps: fee });
-  return { base: p.baseBps, util: p.utilBps, time: spreadBps - p.baseBps - p.utilBps - p.creditBps - fee, credit: p.creditBps, fee, total: spreadBps };
-}
-
-/// Spread by days to payout. The curve draws in once when first seen; the
-/// slider moves a marker whose stacked bar shows the four terms, and the term
+/// The example fund's spread by days to payout, before the Earlyout fee, from the
+/// same formula the app uses. The curve draws in once when first seen; the
+/// slider moves a marker whose stacked bar shows its parts, and the term
 /// rows below update live. Reduced motion shows the curve fully drawn.
-export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBps: number; utilBps: number; creditBps: number; volBps: number }) {
+export function SpreadExplorer() {
   const [days, setDays] = useState(90);
   const inputId = useId();
   const gradId = `area${inputId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -61,11 +32,8 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
     return () => ro.disconnect();
   }, []);
 
-  const curve = useMemo(() => {
-    const p = { baseBps, utilBps, creditBps, volBps };
-    return Array.from({ length: MAX_DAYS + 1 }, (_, d) => termsAt(d, p).total);
-  }, [baseBps, utilBps, creditBps, volBps]);
-  const t = termsAt(days, { baseBps, utilBps, creditBps, volBps });
+  const curve = useMemo(() => Array.from({ length: MAX_DAYS + 1 }, (_, d) => exampleTerms(d, 0).totalBps), []);
+  const t = exampleTerms(days, 0);
 
   const w = Math.max(0, width - PAD.l - PAD.r);
   const h = HEIGHT - PAD.t - PAD.b;
@@ -79,12 +47,13 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
   const area = `${line}L${sx(MAX_DAYS).toFixed(1)},${sy(0)}L${sx(0)},${sy(0)}Z`;
 
   const mx = sx(days);
-  const my = sy(t.total);
+  const my = sy(t.totalBps);
   const segs = [
-    { v: t.base, cls: "fill-viz-1" },
-    { v: t.util, cls: "fill-viz-2" },
-    { v: t.time, cls: "fill-viz-3" },
-    { v: t.credit, cls: "fill-viz-4" },
+    { v: t.baseBps, cls: "fill-viz-1" },
+    { v: t.utilBps, cls: "fill-viz-2" },
+    { v: t.timeBps, cls: "fill-viz-3" },
+    { v: t.creditBps, cls: "fill-viz-4" },
+    { v: t.staleBps, cls: "fill-viz-5" },
   ];
   let acc = 0;
   const bars = segs.map((s) => {
@@ -111,13 +80,14 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
   }, [mx, my, reduce, seen, mxs, mys]);
   const labelX = useTransform(mxs, (v) => v + (labelLeft ? -10 : 10));
   const labelY = useTransform(mys, (v) => v - 12);
-  const chartLabel = `Total discount by days until payout, from ${fmtBps(curve[0])} for a claim due now to ${fmtBps(curve[MAX_DAYS])} at ${MAX_DAYS} days. At ${days} days it is ${fmtBps(t.total)}.`;
+  const chartLabel = `Total discount by days until payout, from ${fmtBps(curve[0])} for a claim due now to ${fmtBps(curve[MAX_DAYS])} at ${MAX_DAYS} days. At ${days} days it is ${fmtBps(t.totalBps)}.`;
 
   const rows = [
-    { label: TERM_LABELS[0], v: t.base, swatch: "bg-viz-1" },
-    { label: TERM_LABELS[1], v: t.util, swatch: "bg-viz-2" },
-    { label: TERM_LABELS[2], v: t.time, swatch: "bg-viz-3", testId: "explorer-time" },
-    { label: TERM_LABELS[3], v: t.credit, swatch: "bg-viz-4" },
+    { label: TERM_LABELS[0], v: t.baseBps, swatch: "bg-viz-1" },
+    { label: TERM_LABELS[1], v: t.utilBps, swatch: "bg-viz-2" },
+    { label: TERM_LABELS[2], v: t.timeBps, swatch: "bg-viz-3", testId: "explorer-time" },
+    { label: TERM_LABELS[3], v: t.creditBps, swatch: "bg-viz-4" },
+    { label: TERM_LABELS[4], v: t.staleBps, swatch: "bg-viz-5" },
   ];
 
   return (
@@ -197,7 +167,7 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
               strokeLinejoin="round"
               style={{ paintOrder: "stroke" }}
             >
-              {fmtBps(t.total)}
+              {fmtBps(t.totalBps)}
             </motion.text>
           </svg>
         )}
@@ -247,7 +217,7 @@ export function SpreadExplorer({ baseBps, utilBps, creditBps, volBps }: { baseBp
         <div className="flex items-baseline justify-between gap-3 pt-2.5">
           <dt className="font-medium text-ink">{COPY.terms.total}</dt>
           <dd className="num font-medium text-ink">
-            <Tween value={t.total} reduce={reduce} />
+            <Tween value={t.totalBps} reduce={reduce} />
           </dd>
         </div>
       </dl>
@@ -273,7 +243,7 @@ function Tween({ value, reduce }: { value: number; reduce: boolean | null }) {
   return <motion.span>{text}</motion.span>;
 }
 
-/// The four terms side by side as one bar, each segment gliding to its new
+/// The terms side by side as one bar, each segment gliding to its new
 /// share of the total.
 function TermBar({ parts, reduce }: { parts: { v: number; cls: string }[]; reduce: boolean | null }) {
   const vals = parts.map((p) => Math.max(0, p.v));

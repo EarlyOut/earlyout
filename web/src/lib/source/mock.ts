@@ -2,6 +2,8 @@ import type { Address, Hex } from "viem";
 import { keccak256, encodeAbiParameters, parseAbiParameters } from "viem";
 import type { Account, ClaimPosition, Fund, Holding, Receipt, Source, VaultState, Verdict } from "../types";
 import { roundUpToWindow } from "../types";
+import { mockGated } from "../demo";
+import { spreadTerms, usageBps } from "../pricing";
 import { mockBook } from "./mockBook";
 
 /// In-memory stand-in for the Arc contracts. Same formulas as Vault.sol, so
@@ -9,7 +11,6 @@ import { mockBook } from "./mockBook";
 
 const NAV = 1113_7732n * 10n ** 14n; // 1113.7732 at 18dp, the ACRED feed on Nov 6
 const BPS = 10_000n;
-const YEAR = 365 * 86400;
 
 type MockFund = Fund & { recoveryBps: number };
 
@@ -27,8 +28,12 @@ function fund(address: Address, symbol: string, name: string, delay: number, win
     maxAge: 96 * 3600,
     capUsdc: 20_000_000n,
     deployedUsdc: 0n,
-    volBps: 800,
-    creditBps: 150,
+    volBps: 400,
+    creditBps: 120,
+    staleBpsPerDay: 10,
+    rollPeriod: delay,
+    fillBps: 10_000,
+    lateClaims: 0,
     recoveryBps: 4000,
   };
 }
@@ -40,6 +45,7 @@ const state = {
   ],
   baseBps: 50,
   utilSlopeBps: 300,
+  moneyBps: 500,
   protocolBps: 50,
   performanceBps: 1000,
   issuerFailed: false,
@@ -50,16 +56,19 @@ const state = {
 };
 for (const f of state.funds) state.user.balances[f.address] = 2n * 10n ** 18n;
 
-function sqrt(n: bigint): bigint {
-  if (n < 2n) return n;
-  let x = n;
-  let y = (x + 1n) / 2n;
-  while (y < x) {
-    x = y;
-    y = (x + n / x) / 2n;
-  }
-  return x;
+/// The fund as the contracts would report it, with the lower limit while it is gated.
+function live(f: MockFund): MockFund {
+  return mockGated() ? { ...f, fillBps: 3333, capUsdc: f.capUsdc / 2n } : f;
 }
+
+function find(address: Address): MockFund {
+  const f = state.funds.find((x) => x.address === address);
+  if (!f) throw new Error("Unknown fund");
+  return live(f);
+}
+
+const claimIdOf = (fund: Address, settleAt: number) =>
+  BigInt(keccak256(encodeAbiParameters(parseAbiParameters("address, uint64"), [fund, BigInt(settleAt)])));
 
 function totalAssets() {
   return state.funds.reduce((acc, f) => {
@@ -72,6 +81,13 @@ function deployed() {
   return state.funds.reduce((a, f) => a + f.deployedUsdc, 0n);
 }
 
+/// 0 open, 1 deposits paused, 2 deposits and withdrawals paused, as Vault._lpLock().
+function lpLock(): 0 | 1 | 2 {
+  const held = state.funds.map(live).filter((f) => f.deployedUsdc > 0n);
+  if (state.issuerFailed && held.some((f) => !f.impaired)) return 2;
+  return held.some((f) => (f.impaired ? !state.issuerFailed : f.fillBps < 10_000)) ? 1 : 0;
+}
+
 function fakeHash(): Hex {
   return keccak256(encodeAbiParameters(parseAbiParameters("uint256"), [BigInt(state.nonce++)]));
 }
@@ -82,20 +98,18 @@ export const mockSource: Source = {
   mode: "mock",
   async funds() {
     await delay(120);
-    return state.funds.map((f) => ({ ...f, status: state.issuerFailed ? 1 : 0 }));
+    return state.funds.map((f) => ({ ...live(f), status: state.issuerFailed ? 1 : 0 }));
   },
   async quote(fundAddr, amount) {
     await delay(80);
-    const f = state.funds.find((x) => x.address === fundAddr);
-    if (!f) throw new Error("Unknown fund");
+    const f = find(fundAddr);
     const now = Math.floor(Date.now() / 1000);
     const settleAt = roundUpToWindow(now + f.settlementDelay, f.window);
     const secs = Math.max(0, settleAt - now);
     const assets = totalAssets();
-    const utilBps = assets === 0n ? 0 : Number((BigInt(state.utilSlopeBps) * deployed()) / assets);
-    const timeBps = Number((BigInt(f.volBps) * sqrt((BigInt(secs) * 10n ** 18n) / BigInt(YEAR))) / 10n ** 9n);
-    const spread = BigInt(state.baseBps + utilBps + timeBps + f.creditBps + state.protocolBps);
     const value = (amount * f.nav) / 10n ** 30n;
+    const { totalBps, ...terms } = spreadTerms(f, { ...state, utilBps: usageBps(state.utilSlopeBps, assets, deployed(), value) }, secs, now - f.navUpdatedAt);
+    const spread = BigInt(totalBps);
     const payout = spread >= BPS ? 0n : (value * (BPS - spread)) / BPS;
     const saleFee = spread >= BPS ? 0n : (value * BigInt(state.protocolBps)) / BPS;
     const status: 0 | 1 = state.issuerFailed ? 1 : 0;
@@ -113,11 +127,7 @@ export const mockSource: Source = {
       reason,
       nav: f.nav,
       navUpdatedAt: f.navUpdatedAt,
-      baseBps: state.baseBps,
-      utilBps,
-      timeBps,
-      creditBps: f.creditBps,
-      protocolBps: state.protocolBps,
+      ...terms,
       payout,
       saleFee,
       capacityLeft: f.capUsdc > f.deployedUsdc ? f.capUsdc - f.deployedUsdc : 0n,
@@ -137,6 +147,7 @@ export const mockSource: Source = {
       shareDecimals: 9,
       baseBps: state.baseBps,
       utilSlopeBps: state.utilSlopeBps,
+      moneyBps: state.moneyBps,
       protocolBps: state.protocolBps,
       performanceBps: state.performanceBps,
     };
@@ -151,8 +162,8 @@ export const mockSource: Source = {
       fundBalances: { ...state.user.balances },
       shares: state.user.shares,
       sharesValue,
-      maxWithdraw: sharesValue < state.idle ? sharesValue : state.idle,
-      maxDeposit: 2n ** 200n,
+      maxWithdraw: lpLock() === 2 ? 0n : sharesValue < state.idle ? sharesValue : state.idle,
+      maxDeposit: lpLock() === 0 ? 2n ** 200n : 0n,
       claimAllowlisted: true,
     };
   },
@@ -170,13 +181,11 @@ export const mockSource: Source = {
     state.user.usdc += q.payout;
     state.idle -= q.payout + q.saleFee;
     f.deployedUsdc += q.payout + q.saleFee;
-    const claimId = BigInt(
-      keccak256(encodeAbiParameters(parseAbiParameters("address, uint64"), [f.address, BigInt(q.settleAt)])),
-    );
-    return { hash: fakeHash(), claimId, payout: q.payout };
+    return { hash: fakeHash(), claimId: claimIdOf(f.address, q.settleAt), payout: q.payout };
   },
   async deposit(amount): Promise<Receipt> {
     await delay(700);
+    if (lpLock() !== 0) throw new Error("Deposits are paused");
     if (amount > state.user.usdc) throw new Error("Not enough USDC");
     const ta = totalAssets();
     const shares = ta === 0n ? amount * 1000n : (amount * state.totalSupply) / ta;
@@ -191,6 +200,7 @@ export const mockSource: Source = {
     const ta = totalAssets();
     const shares = (amount * state.totalSupply + ta - 1n) / ta;
     if (shares > state.user.shares) throw new Error("More than your balance");
+    if (lpLock() === 2) throw new Error("Withdrawals are paused");
     if (amount > state.idle) throw new Error("Vault short of idle USDC");
     state.user.shares -= shares;
     state.totalSupply -= shares;
@@ -209,14 +219,16 @@ export const mockSource: Source = {
   async claimPosition(claimId, amount): Promise<ClaimPosition> {
     await delay(80);
     const pos = mockPosition(claimId);
-    const f = state.funds.find((x) => x.address === pos.fund)!;
+    const f = find(pos.fund);
     const now = Math.floor(Date.now() / 1000);
-    const secs = Math.max(0, pos.settleAt - now);
-    const timeBps = Number((BigInt(f.volBps) * sqrt((BigInt(secs) * 10n ** 18n) / BigInt(YEAR))) / 10n ** 9n);
+    // A buyer takes over the wait: only the time and fund risk terms count.
+    const { timeBps, creditBps, expectedWait } = spreadTerms(f, { baseBps: 0, utilBps: 0, moneyBps: state.moneyBps }, pos.settleAt - now, 0);
     const units = amount && amount > 0n && amount <= pos.held ? amount : pos.held;
     const value = (units * f.nav) / 10n ** 30n;
-    const spread = BigInt(timeBps + f.creditBps);
-    const price = spread >= BPS ? 0n : (value * (BPS - spread)) / BPS;
+    const spread = BigInt(timeBps + creditBps);
+    const formula = spread >= BPS ? 0n : (value * (BPS - spread)) / BPS;
+    const cost = pos.held === 0n ? 0n : (pos.cost * units) / pos.held;
+    const price = formula > cost ? formula : cost; // the Vault never sells below what it carries the claim at
     const halted = state.issuerFailed || f.impaired;
     const due = pos.settleAt <= now;
     return {
@@ -228,7 +240,9 @@ export const mockSource: Source = {
       cost: pos.cost,
       nav: f.nav,
       timeBps,
-      creditBps: f.creditBps,
+      creditBps,
+      expectedWait,
+      fillBps: f.fillBps,
       amount: units,
       price,
       value,
@@ -269,11 +283,19 @@ export const mockSource: Source = {
     if (pos.settleAt > Math.floor(Date.now() / 1000)) throw new Error("Not due yet");
     const held = state.user.claims[claimId.toString()] ?? 0n;
     if (held < amount) throw new Error("More than you hold");
-    const f = state.funds.find((x) => x.address === pos.fund)!;
-    const paid = (amount * f.nav) / 10n ** 30n;
+    const f = find(pos.fund);
+    const units = (amount * BigInt(f.fillBps)) / BPS;
+    const paid = (units * f.nav) / 10n ** 30n;
+    const rolled = amount - units;
     state.user.claims[claimId.toString()] = held - amount;
     state.user.usdc += paid;
-    return { hash: fakeHash(), claimId, payout: paid };
+    if (rolled > 0n) {
+      const settleAt = pos.settleAt + f.rollPeriod;
+      const next = claimIdOf(f.address, settleAt).toString();
+      if (!positions.has(next)) positions.set(next, { fund: f.address, settleAt, held: 0n, cost: 0n });
+      state.user.claims[next] = (state.user.claims[next] ?? 0n) + rolled;
+    }
+    return { hash: fakeHash(), claimId, payout: paid, rolled };
   },
 };
 

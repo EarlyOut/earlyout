@@ -13,10 +13,10 @@ import { COPY, FEE_LABEL, TERM_LABELS } from "@/lib/copy";
 import { fmtBps, fmtCut, fmtDay, fmtUsdc } from "@/lib/format";
 import { annualisedBps, daysSkipped } from "@/lib/metrics";
 import { HERO_PROBE, perUnitQuote } from "@/lib/perUnit";
-import { bpsSum } from "@/lib/types";
+import { bpsSum, termList } from "@/lib/types";
 
 const H = COPY.home.hero;
-const VIZ = ["var(--color-viz-1)", "var(--color-viz-2)", "var(--color-viz-3)", "var(--color-viz-4)"];
+const VIZ = ["var(--color-viz-1)", "var(--color-viz-2)", "var(--color-viz-3)", "var(--color-viz-4)", "var(--color-viz-5)"];
 
 /// The hero's stage: the live quote for one unit of ACRED, floating over the
 /// vault's live total and the public book's open claims.
@@ -65,10 +65,13 @@ function QuoteCard() {
   }
   const q = perUnitQuote(probe, HERO_PROBE);
   const total = bpsSum(q);
-  const parts = [q.baseBps, q.utilBps, q.timeBps, q.creditBps];
+  const parts = termList(q);
   const buy = q.verdict === "BUY";
-  const skip = daysSkipped(q.settleAt, now);
-  const yearly = annualisedBps(total, q.settleAt - now);
+  // Later rounds count when the fund is paying in parts.
+  const inParts = !!fund && fund.fillBps < 10_000;
+  const wait = inParts ? q.expectedWait : q.settleAt - now;
+  const skip = daysSkipped(wait, 0);
+  const yearly = annualisedBps(total, wait);
   return (
     <div className="quote">
       <div className="quote__head">
@@ -86,7 +89,7 @@ function QuoteCard() {
           <small className="quote__label">You receive today</small>
           <div className="quote__big">{fmtUsdc(q.payout)}</div>
           <p className="quote__sub">
-            You skip {skip.value} {skip.unit}
+            {inParts ? COPY.figures.skipAverage(skip.value, skip.unit) : COPY.figures.skip(skip.value, skip.unit)}
             {yearly === null ? "." : `. About ${fmtBps(yearly)} a year.`}
           </p>
         </>

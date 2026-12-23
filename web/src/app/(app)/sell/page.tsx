@@ -90,6 +90,7 @@ export default function SellPage() {
                     quote={q}
                     pending={quote.isFetching}
                     symbol={fund.symbol}
+                    inParts={fund.fillBps < 10_000}
                     action={
                       <Button size="lg" className="w-full" onClick={onSell} disabled={!canSell} loading={busy}>
                         {!wallet.isConnected

@@ -3,16 +3,17 @@
 import { FundMark } from "./brand/FundMark";
 import { fmtBps, fmtDuration, fmtNav, fmtUsdc } from "@/lib/format";
 import { displayName, isScheduled } from "@/lib/glossary";
-import { indicativeBid } from "@/lib/pricing";
+import { indicativeBid, type Market } from "@/lib/pricing";
 import type { Fund } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-type Market = { baseBps: number; utilBps: number } | undefined;
 
 function statusOf(f: Fund, now: number): { cls: string; label: string } {
   if (f.impaired) return { cls: "text-halt", label: "Impaired" };
   if (f.status === 1) return { cls: "text-halt", label: "Halted" };
   if (now - f.navUpdatedAt > f.maxAge) return { cls: "text-refuse", label: "Stale NAV" };
+  if (f.fillBps === 0) return { cls: "text-refuse", label: "Not paying" };
+  if (f.lateClaims > 0) return { cls: "text-refuse", label: "Paying late" };
+  if (f.fillBps < 10_000) return { cls: "text-refuse", label: "Pays part" };
   return { cls: "text-buy", label: "Open" };
 }
 
@@ -33,7 +34,7 @@ export function FundsTable({
   value?: string;
   onChange: (f: Fund) => void;
   now: number;
-  market: Market;
+  market: Market | undefined;
   show?: "all" | "buyable" | "daily";
 }) {
   const buyable = show === "daily" ? [] : funds.filter((f) => isScheduled(f.symbol));

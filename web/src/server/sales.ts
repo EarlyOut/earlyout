@@ -1,16 +1,14 @@
 import "server-only";
 import { erc20Abi, parseAbiItem, type Address } from "viem";
-import { wrapperAbi } from "@/lib/abi";
+import { claimSoldEvent, saleFeePaidEvent, wrapperAbi } from "@/lib/abi";
 import { toSaleRow, type SaleRow } from "@/lib/salesRows";
 import { arcPublic } from "@/server/arc";
 import { deployBlock, MAX_RANGE } from "@/server/logs";
 import { createScanner } from "@/server/logScan";
 
-const claimSold = parseAbiItem(
-  "event ClaimSold(uint256 indexed claimId, address indexed receiver, uint256 amount, uint256 usdcPaid, uint256 nav, uint16 baseBps, uint16 utilBps, uint16 timeBps, uint16 creditBps)",
-);
+const claimSold = parseAbiItem(claimSoldEvent);
 type SoldLog = Awaited<ReturnType<typeof arcPublic.getLogs<typeof claimSold>>>[number];
-const saleFeePaid = parseAbiItem("event SaleFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount)");
+const saleFeePaid = parseAbiItem(saleFeePaidEvent);
 
 const feeCache = new Map<string, Promise<bigint>>();
 /// The Earlyout sale fee paid in the same transaction as a sale, or 0.
@@ -94,7 +92,7 @@ export async function readSales(receiver: Address): Promise<SaleRow[]> {
       const value = (a.amount! * a.nav!) / 10n ** 30n;
       const protocolBps = value === 0n ? 0 : Number((fee * 10_000n + value / 2n) / value);
       return toSaleRow(
-        { claimId: a.claimId!, amount: a.amount!, usdcPaid: a.usdcPaid!, baseBps: a.baseBps!, utilBps: a.utilBps!, timeBps: a.timeBps!, creditBps: a.creditBps!, protocolBps, txHash: l.transactionHash, blockTime },
+        { claimId: a.claimId!, amount: a.amount!, usdcPaid: a.usdcPaid!, baseBps: a.baseBps!, utilBps: a.utilBps!, timeBps: a.timeBps!, creditBps: a.creditBps!, staleBps: a.staleBps!, protocolBps, txHash: l.transactionHash, blockTime },
         claim,
         now,
       );

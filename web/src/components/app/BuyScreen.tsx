@@ -8,7 +8,7 @@ import { FundMark } from "../brand/FundMark";
 import { TermLine, TermSheet } from "../ui/TermSheet";
 import { Button, Notice, Spinner } from "../ui/primitives";
 import { useBook } from "@/hooks/useBook";
-import { errorMessage, useAccountState, useBuy, useClaimPosition, useHoldings, useRedeem, useWallet } from "@/hooks/useEarlyout";
+import { errorMessage, useAccountState, useBuy, useClaimPosition, useClaimPositions, useHoldings, useRedeem, useWallet } from "@/hooks/useEarlyout";
 import { useNow } from "@/hooks/useNow";
 import { txUrl } from "@/lib/chain";
 import { COPY } from "@/lib/copy";
@@ -28,7 +28,7 @@ const COLS =
   "grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] sm:grid-cols-[minmax(0,1.3fr)_repeat(5,minmax(0,1fr))] items-center gap-3";
 
 /// Buy a whole claim the vault holds, then hold it until payout day and redeem
-/// it for the full amount. Several sales into the same payout window share one
+/// it for what the fund pays. Several sales into the same payout window share one
 /// claim id, so the book's rows are grouped by claim.
 export function BuyScreen() {
   const book = useBook();
@@ -41,22 +41,23 @@ export function BuyScreen() {
   const [picked, setPicked] = useState<bigint | null>(null);
   const [last, setLast] = useState<Receipt | null>(null);
 
-  const mine = new Set((holdings.data ?? []).map((h) => h.claimId));
   const grouped = new Map<bigint, OpenClaim>();
   for (const c of book.data?.claims ?? []) {
     if (c.status !== "open" || c.settleAt <= now) continue;
     const id = BigInt(c.claimId);
-    if (mine.has(id)) continue;
     const g = grouped.get(id);
     if (g) g.units += BigInt(c.amount);
     else grouped.set(id, { id, symbol: c.symbol, settleAt: c.settleAt, units: BigInt(c.amount) });
   }
-  const open = [...grouped.values()].sort((a, b) => a.settleAt - b.settleAt);
+  // The book is a few seconds behind, so ask the vault which claims it still holds.
+  const prices = useClaimPositions([...grouped.keys()]);
+  const open = [...grouped.values()].filter((c) => prices.get(c.id)?.held !== 0n).sort((a, b) => a.settleAt - b.settleAt);
   const sel = open.find((c) => c.id === picked) ?? open[0];
 
   const pos = useClaimPosition(sel?.id, null);
   const p = pos.data && sel && pos.data.claimId === sel.id ? pos.data : undefined;
-  const ret = p ? expectedReturn(p.price, p.value, p.settleAt - now) : null;
+  const inParts = !!p && p.fillBps < 10_000;
+  const ret = p ? expectedReturn(p.price, p.value, inParts ? p.expectedWait : p.settleAt - now) : null;
   // ClaimToken only moves claims to allowlisted wallets, so Vault.buy would
   // revert after the approval. Point those wallets at test tokens instead.
   const blocked = account?.claimAllowlisted === false;
@@ -97,7 +98,7 @@ export function BuyScreen() {
                   <span>Fund</span>
                   <span className="hidden text-right sm:block">Units</span>
                   <span className="text-right">Price</span>
-                  <span className="hidden text-right sm:block">At payout</span>
+                  <span className="hidden text-right sm:block">Fund price</span>
                   <span className="hidden text-right sm:block">Return</span>
                   <span className="text-right">Pays</span>
                 </div>
@@ -124,6 +125,7 @@ export function BuyScreen() {
                     hint={ret?.annualisedBps != null ? `${fmtBps(ret.annualisedBps)} a year` : undefined}
                   />
                   <TermLine label={C.pays} value={fmtDay(sel.settleAt)} hint={`in ${timeUntil(sel.settleAt, now)}`} />
+                  {p && inParts && <p className="mt-2 border-l-2 border-refuse pl-3 text-[13px] leading-relaxed text-ink-2">{p.fillBps === 0 ? C.pausedFund : C.partsFund}</p>}
                   {p && p.verdict !== "BUY" && p.reason && <p className="pt-2 text-[13px] text-ink-2">{p.reason}</p>}
                   <div className="mt-4">
                     <Button size="lg" className="w-full" onClick={onBuy} disabled={!can} loading={buy.isPending}>
@@ -198,7 +200,7 @@ export function BuyScreen() {
                   <tr>
                     <th>Fund</th>
                     <th className="r">Units</th>
-                    <th className="r">At payout</th>
+                    <th className="r">Fund price</th>
                     <th className="r">Pays</th>
                     <th className="r">
                       <span className="sr-only">Action</span>
@@ -247,6 +249,11 @@ export function BuyScreen() {
               <Notice tone="error">{errorMessage(redeem.error)}</Notice>
             </div>
           )}
+          {redeem.data?.rolled !== undefined && redeem.data.rolled > 0n && !redeem.isPending && (
+            <div className="mt-3">
+              <Notice tone="success">{C.partPaid(fmtUsdc(redeem.data.payout ?? 0n, true), fmtUnits(redeem.data.rolled))}</Notice>
+            </div>
+          )}
           <p className="t-caption mt-2">{C.redeemNote}</p>
         </section>
       )}
@@ -255,10 +262,9 @@ export function BuyScreen() {
 }
 
 /// One claim for sale. Prices itself from the vault (the same query the ticket
-/// uses), and drops out once the vault no longer holds it.
+/// uses).
 function ClaimRow({ c, active, now, onPick }: { c: OpenClaim; active: boolean; now: number; onPick: () => void }) {
   const pos = useClaimPosition(c.id, null).data as ClaimPosition | undefined;
-  if (pos && pos.held === 0n) return null;
   const units = pos?.held ?? c.units;
   const ret = pos ? expectedReturn(pos.price, pos.value, c.settleAt - now) : null;
   return (

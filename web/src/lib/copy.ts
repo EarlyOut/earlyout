@@ -2,18 +2,19 @@
 // screen title and description. Pages import from here so the owner reviews
 // one file. Rule: no em or en dashes in any string below.
 
-/// The four parts of the discount, in plain words, in the contract's order.
-export const TERM_LABELS = ["Base rate", "Pool usage", "Waiting time", "Fund risk"] as const;
-/// Earlyout's own sale fee, shown as its own line next to the four terms.
+/// The parts of the discount, in plain words, in the contract's order.
+export const TERM_LABELS = ["Base rate", "Pool usage", "Waiting time", "Fund risk", "Price age"] as const;
+/// Earlyout's own sale fee, shown as its own line next to the other terms.
 export const FEE_LABEL = "Earlyout fee";
 
 export const COPY = {
   terms: {
     base: { label: TERM_LABELS[0], say: "A small fixed part of the discount. It goes to the cash pool." },
     fee: { label: FEE_LABEL, say: "Our fee: 0.5% of what your claim is worth, paid to Earlyout." },
-    util: { label: TERM_LABELS[1], say: "Goes up a little when the cash pool is busy." },
+    util: { label: TERM_LABELS[1], say: "Goes up when the cash pool is busy, and with the size of your sale." },
     time: { label: TERM_LABELS[2], say: "The longer until your fund pays, the bigger this part." },
-    credit: { label: TERM_LABELS[3], say: "A fixed charge in case the fund pays late or short." },
+    credit: { label: TERM_LABELS[3], say: "In case the fund pays late or short. It grows with the wait." },
+    stale: { label: TERM_LABELS[4], say: "A little for each day since the fund last updated its price." },
     total: "Total discount",
     value: "Worth at fund price",
     why: "Why this price?",
@@ -98,7 +99,7 @@ export const COPY = {
       title: "You sign once. USDC arrives in the same transaction.",
       lede: "You hand Earlyout your place in the fund's payout line. Earlyout pays you now and waits for the fund instead of you.",
       steps: [
-        { title: "See the price", body: "The fund's own price, minus four parts you can read before you sign." },
+        { title: "See the price", body: "The fund's own price, minus a few parts you can read before you sign." },
         { title: "Sign once", body: "USDC arrives in the same transaction. No waiting, no second step." },
         { title: "The vault waits", body: "On payout day the fund pays the vault, and liquidity providers earn the discount." },
       ],
@@ -106,9 +107,9 @@ export const COPY = {
     pricing: {
       kicker: "Pricing",
       title: "One clear discount. No haggling.",
-      lede: "The fund's own price, minus four parts. The longer the wait, the bigger the discount.",
+      lede: "The fund's own price, minus a few named parts. The longer the wait, the bigger the discount.",
       exampleTitle: "Selling ACRED 90 days before it pays",
-      exampleNote: "You keep about 94% of the fund price. Move the slider: a short wait costs very little.",
+      exampleNote: "You keep about 95% of the fund price. Move the slider: a short wait costs very little.",
       keep: "You keep of the fund price",
       daysLabel: "Days until the fund pays",
       sliderLabel: "Days to payout",
@@ -142,7 +143,7 @@ export const COPY = {
       kicker: "Who it is for",
       title: "One market, three ways in.",
       holders: { title: "Holders", body: "Sell a pending redemption for USDC today, at a price you can check.", cta: "For holders" },
-      liquidity: { title: "Liquidity providers", body: "Deposit USDC. The vault buys claims at a discount and collects in full at payout.", cta: "For liquidity" },
+      liquidity: { title: "Liquidity providers", body: "Deposit USDC. The vault buys claims at a discount and collects when the fund pays.", cta: "For liquidity" },
       platforms: { title: "Platforms", body: "Offer your clients an exit between windows, through our API, on your allowlist.", cta: "For platforms" },
     },
     closing: {
@@ -160,13 +161,7 @@ export const COPY = {
     flow: { title: "Three steps, one confirmation.", lede: "Pick your fund, enter an amount, confirm. The cash arrives straight away." },
     anatomy: {
       title: "What makes up the price.",
-      lede: "The fund's price, minus four small parts. All shown before you confirm.",
-      terms: {
-        base: "A fixed fee per fund, set in the fund registry.",
-        usage: "Rises as the vault puts more of its USDC to work, from 0 to 3%.",
-        time: "Grows with the square root of the time to payout. The main cost of a long wait.",
-        credit: "A fixed charge for the issuer's risk, per fund.",
-      },
+      lede: "The fund's price, minus a few small parts. All shown before you confirm.",
     },
     verdicts: {
       title: "Three answers, always with a reason.",
@@ -178,7 +173,7 @@ export const COPY = {
       title: "What happens after you sell.",
       now: { title: "Now", body: "USDC lands in your wallet. Your sale is written to the public book." },
       waiting: { title: "Until payout", body: "Earlyout waits for the fund. You have nothing to do." },
-      payout: { title: "On payout day", body: "The fund pays Earlyout. Your sale shows as paid in My sales." },
+      payout: { title: "On payout day", body: "The fund pays Earlyout, not you. If it pays late or in parts, that is our wait." },
     },
     cta: "Get a quote",
     closing: { title: "See what your payout is worth today.", lede: "Pick your fund and an amount. Nothing is sent until you confirm." },
@@ -188,26 +183,29 @@ export const COPY = {
     meta: { title: "For liquidity providers" },
     kicker: "For liquidity providers",
     title: "Earn a return on every early exit.",
-    lede: "Put USDC in the pool. It buys fund payouts at a discount and collects the full amount when each fund pays.",
+    lede: "Put USDC in the pool. It buys fund payouts at a discount and collects when each fund pays.",
     buys: {
       title: "What your USDC buys.",
       lede: "Payouts that fund investors are waiting for, bought at a discount, with a limit per fund.",
       points: [
-        "Payouts from ACRED, JAAA and USCC, each worth the full fund price on payout day.",
+        "Payouts from ACRED, JAAA and USCC, each worth more at the fund price than the pool paid for it.",
         "Bought only while the pool has spare cash and the fund is under its limit.",
-        "Held until the fund pays the full amount.",
+        "Held until the fund pays. If it pays in parts, the pool keeps the rest and waits for the next date.",
       ],
     },
     earns: {
       title: "Where your return comes from.",
-      lede: "A payout bought at about 6% off is worth the full amount on payout day. That difference is your return.",
-      fees: "Earlyout keeps 10% of each claim's gain when the fund pays out. Your share price only ever counts the other 90%. The 0.5% sale fee is paid by the seller, not by the pool.",
+      lede: "A payout 90 days away is bought at about 4% off the fund price. If the fund pays in full and on time, that difference is your return.",
+      fees: "Earlyout keeps 10% of each claim's gain when the fund pays out or the claim is sold on. Your share price only ever counts the other 90%. The 0.5% sale fee is paid by the seller, not by the pool.",
     },
     risks: {
       title: "What can go wrong, and what happens then.",
       issuer: { title: "A fund reports a problem", body: "Selling that fund stops straight away." },
+      parts: { title: "A fund pays only part", body: "The rest waits for the next payout date. New purchases from that fund get cheaper for the pool, its limit is halved, and what the pool holds is marked down for the longer wait." },
+      late: { title: "A fund pays late", body: "Three days after a missed payout, anyone can mark the claim down to what the pool paid for it. A month later it can be marked down again, to what we would expect back. If the money arrives, it goes to the pool." },
       impairment: { title: "If a fund can't pay in full", body: "Its payouts are marked down to what is expected back, and everyone in the pool shares the loss at once, fairly." },
-      withdrawals: { title: "Taking money out", body: "You can withdraw cash the pool is not using. Deposits and withdrawals pause briefly while a fund problem is being handled." },
+      withdrawals: { title: "Taking money out", body: "You can withdraw cash the pool is not using. New deposits pause while a fund the pool holds pays late or in parts. Withdrawals pause only between a fund reporting failure and its claims being marked down." },
+      early: { title: "These rules are new", body: "The rates, limits and markdowns are test values. They have not been through a real gate or an audit." },
     },
     live: { title: "The pool right now." },
     cta: "Open the vault",
@@ -223,7 +221,7 @@ export const COPY = {
       { title: "No change to redemption terms", body: "The fund still redeems on its schedule. Earlyout buys the pending payout, so the gate stays in place." },
       { title: "Your allowlist, enforced on chain", body: "Fund tokens and claim tokens check the allowlist on every transfer." },
       { title: "A book you can audit", body: "Every open claim, its price and its Arc transaction are on chain, readable without our server." },
-      { title: "Prices your clients can follow", body: "Each quote names its four terms. Same formula for every holder, no negotiation." },
+      { title: "Prices your clients can follow", body: "Each quote names its terms. Same formula for every holder, no negotiation." },
     ],
     api: { title: "The API at a glance.", lede: "Quote, sell and read the book from your own product.", link: "See the API screen" },
     docsLink: "Read the docs",
@@ -249,10 +247,10 @@ export const COPY = {
     kicker: "Security",
     title: "Reviewed, tested, and plain about what is left.",
     lede: "The contracts went through Arc Studio's security review and Slither before deployment. This is testnet software and it has not been audited.",
-    review: { title: "All six findings fixed: five medium and one high.", note: "81 Foundry tests pass. The full report is in projectDocs/studio in the repository." },
+    review: { title: "All six findings fixed: five medium and one high.", note: "180 Foundry tests pass. The full report is in projectDocs/studio in the repository. Payouts in parts, late claims and the new pricing were added later and had our own review, not Arc Studio's." },
     open: {
       title: "Settlement gains go to the LPs who funded them.",
-      body: "Each claim the vault holds gains value a little every day, from the day it is bought to its payout date. Money deposited just before a settlement and withdrawn just after gets no share of that gain. The only change left at settlement is any move in NAV since the vault bought the claim.",
+      body: "Each claim the vault holds gains value a little every day, from the day it is bought to its payout date. Money deposited just before a settlement and withdrawn just after gets no share of that gain. What is left at settlement is any move in NAV since the vault bought the claim, and new deposits pause while a fund the vault holds pays in parts or late.",
     },
     trust: { title: "What you are trusting today." },
     report: { title: "Found something? Tell us.", lede: "Open an issue in the repository. Never post private keys or seed phrases.", cta: "Report an issue" },
@@ -332,9 +330,9 @@ export const COPY = {
     },
     sales: {
       title: "My sales",
-      description: "Every redemption you have sold, and whether it has paid out.",
+      description: "Every redemption you have sold, and when the fund is due to pay.",
       waiting: "Waiting for payout",
-      paid: "Paid",
+      due: "Payout date passed",
       empty: "No sales yet.",
       emptyCta: "Sell a redemption",
       disconnected: "Connect a wallet to see your sales.",
@@ -345,13 +343,15 @@ export const COPY = {
       worth: "Your shares are worth",
       withdrawable: "Withdrawable now",
       toEarn: "Still to be earned",
+      slowFund: (symbol: string) => `Deposits are paused because ${symbol} is paying late or in parts. You can still take money out.`,
     },
     positions: {
       title: "Positions",
-      description: "The payouts the pool has bought, what they cost and what they will pay.",
+      description: "The payouts the pool has bought, what they cost and what they are worth at the fund price.",
       expected: "Expected at settlement",
       deployed: "Capital deployed",
       profit: "Expected profit",
+      note: "Expected figures assume each fund pays in full, before the 10% performance fee.",
       empty: "The vault holds no claims right now.",
     },
     book: {
@@ -359,23 +359,27 @@ export const COPY = {
       description: "Every payout sold to Earlyout that is still waiting to be paid. Public, so anyone can check it.",
       empty: "No open claims.",
       buyLink: "Buy a claim",
+      rest: "Unpaid rest",
     },
     buy: {
       title: "Buy a claim",
-      description: "Buy a waiting payout yourself and collect the full amount on payout day.",
+      description: "Buy a waiting payout yourself and collect when the fund pays.",
       ticket: "Buy",
       yours: "Your claims",
       redeem: "Redeem",
       empty: "Nothing to buy right now.",
       yoursEmpty: "You hold no claims yet. Buy one above and it shows here until payout day.",
       choose: "1. Choose a claim",
-      whole: "You buy the whole claim. The price already takes off the discount for the time left, and on payout day you collect the full amount.",
+      whole: "You buy the whole claim. The price already takes off the discount for the time left, and from payout day you collect what the fund pays. If it pays only part, you keep a claim on the rest for the next date.",
       price: "You pay now",
-      worth: "You collect on payout day",
-      gain: "Your return",
+      worth: "Worth at today's fund price",
+      gain: "Return if paid in full",
+      partsFund: "This fund is paying redemptions in parts, so your money comes back over several dates. The yearly figure uses the average wait.",
+      pausedFund: "This fund has stopped paying redemptions for now. You could wait a long time, and we can't say how long.",
       pays: "Payout day",
       bought: "Bought. The claim is in your wallet.",
       redeemNote: "Redeem opens on payout day, once the fund has paid.",
+      partPaid: (paid: string, units: string) => `The fund paid part: ${paid} is in your wallet. The other ${units} units are now a claim on its next payout date.`,
     },
     status: {
       title: "Oracle and risk",
@@ -399,11 +403,13 @@ export const COPY = {
         ["baseBps", "Base rate, in basis points (100 bps is 1%)."],
         ["utilBps", "Pool usage: rises as more of the pool is in use."],
         ["timeBps", "Waiting time: grows with the days until the fund pays."],
-        ["creditBps", "Fund risk: a fixed charge in case the fund pays late or short."],
+        ["creditBps", "Fund risk: in case the fund pays late or short. Grows with the wait."],
+        ["staleBps", "Price age: a little for each day since the fund last updated its price."],
         ["protocolBps", "Earlyout fee: our sale fee, paid by the seller, in basis points."],
         ["saleFee", "The Earlyout fee in USDC, sent to Earlyout in the same transaction."],
         ["payout", "USDC the seller receives now, after the discount."],
-        ["settleAt", "When the fund pays the pool, in Unix seconds."],
+        ["settleAt", "When the fund first pays the pool, in Unix seconds."],
+        ["expectedWait", "Seconds the money is expected to be out on average. Longer than the time left until settleAt when the fund pays in parts."],
       ] as const,
       accessTitle: "Get a key",
     },
@@ -417,6 +423,8 @@ export const COPY = {
 
   figures: {
     skip: (n: number, unit: "days" | "hours" | "minutes" | "day" | "hour" | "minute") => `You skip ${n} ${unit}`,
+    skipAverage: (n: number, unit: "days" | "hours" | "minutes" | "day" | "hour" | "minute") => `You skip an average wait of about ${n} ${unit}`,
+    inParts: "This fund is paying redemptions in parts, so getting all the money takes longer. That is why the price is lower.",
     annualised: (pct: string) => `About ${pct} a year`,
     withinWeek: "Pays within a week",
     expectedReturn: "Expected return",

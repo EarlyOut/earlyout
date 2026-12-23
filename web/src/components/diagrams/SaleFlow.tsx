@@ -27,11 +27,11 @@ import {
 } from "./Scene";
 
 const LABEL =
-  "How a sale works. You send your fund tokens to Earlyout, which takes your place in the fund's payout line and hands it to the cash pool. The cash pool pays you USDC straight away. On payout day, the fund pays the pool in full.";
+  "How a sale works. You send your fund tokens to Earlyout, which takes your place in the fund's payout line and hands it to the cash pool. The cash pool pays you USDC straight away. On payout day, the fund pays the pool.";
 
 const STEPS = ["You send your fund tokens", "The pool pays you USDC straight away", "On payout day the fund pays the pool"] as const;
 
-const PAID = 1047.17;
+const PAID = 1063.43;
 
 // One pass of the story. Each phase names the step it belongs to, the card in
 // focus and the wire whose chip is moving.
@@ -51,8 +51,8 @@ type WireId = "tokens" | "place" | "usdc" | "payout";
 const CHIPS: Record<WireId, { icon: LucideIcon; label: string; tone: "ink" | "brand" }> = {
   tokens: { icon: Coins, label: "Fund tokens", tone: "ink" },
   place: { icon: Ticket, label: "Place in line", tone: "ink" },
-  usdc: { icon: CircleDollarSign, label: "$1,047 USDC", tone: "brand" },
-  payout: { icon: CircleDollarSign, label: "Full payout", tone: "brand" },
+  usdc: { icon: CircleDollarSign, label: "$1,063 USDC", tone: "brand" },
+  payout: { icon: CircleDollarSign, label: "Payout", tone: "brand" },
 };
 const WIRE_IDS = Object.keys(CHIPS) as WireId[];
 
@@ -204,7 +204,7 @@ export function SaleFlow() {
                 id="fund"
                 icon={Landmark}
                 title="The fund"
-                sub="Pays later, in full"
+                sub="Pays the pool later"
                 show={show}
                 enterDelay={0.3}
                 active={focus === "fund"}

@@ -30,9 +30,9 @@ export const FUNDS: FundInfo[] = [
 ]
 
 const quoteStruct =
-  'struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint256 payout; uint256 capacityLeft; uint16 protocolBps; uint256 saleFee; }'
+  'struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint16 staleBps; uint16 protocolBps; uint64 expectedWait; uint256 payout; uint256 saleFee; uint256 capacityLeft; }'
 const termsStruct =
-  'struct Terms { bool listed; uint64 settlementDelay; uint64 window; uint64 maxAge; uint16 volBps; uint16 creditBps; uint16 recoveryBps; uint256 exposureCapUsdc; string symbol; }'
+  'struct Terms { bool listed; uint64 settlementDelay; uint64 window; uint64 maxAge; uint64 rollPeriod; uint16 volBps; uint16 creditBps; uint16 recoveryBps; uint16 fillBps; uint16 staleBpsPerDay; uint256 exposureCapUsdc; uint256 gatedCapUsdc; string symbol; }'
 
 export const oracleAbi = parseAbi([
   'function getNav(address fund) view returns (uint256 nav, uint64 updatedAt, uint8 status)',

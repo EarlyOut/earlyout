@@ -19,6 +19,9 @@ function health(f: Fund, now: number): { label: string; cls: string } {
   if (f.impaired) return { label: "Marked down", cls: "text-halt" };
   if (f.status === 1) return { label: "Problem reported", cls: "text-halt" };
   if (now - f.navUpdatedAt > f.maxAge) return { label: "Price out of date", cls: "text-refuse" };
+  if (f.fillBps === 0) return { label: "Payouts paused", cls: "text-refuse" };
+  if (f.lateClaims > 0) return { label: "Payout late", cls: "text-refuse" };
+  if (f.fillBps < 10_000) return { label: "Paying in parts", cls: "text-refuse" };
   return { label: "Healthy", cls: "text-buy" };
 }
 

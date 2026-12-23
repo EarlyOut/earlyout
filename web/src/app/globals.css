@@ -40,11 +40,12 @@
   --color-dot-buy: #1f9a5d;
 
   /* Spread terms, fixed order: 1 base, 2 vault usage, 3 time to payout,
-     4 issuer credit. Credit is amber, never red: it is a premium the vault earns. */
+     4 issuer credit, 5 price age. Credit is amber, never red: it is a premium the vault earns. */
   --color-viz-1: #3a5ce0;
   --color-viz-2: #26a6c9;
   --color-viz-3: #8ea2f0;
   --color-viz-4: #f0b24a;
+  --color-viz-5: #7c86a0;
   --color-viz-track: #eceef6;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -84,6 +85,7 @@
   --color-viz-2: #5fcbe6;
   --color-viz-3: #a9b8ff;
   --color-viz-4: #f3c26a;
+  --color-viz-5: #97a3bf;
   --color-viz-track: #1c2640;
   --shadow-card: 0 0 0 1px var(--color-hairline);
   --shadow-float: 0 0 0 1px var(--color-line-strong), 0 32px 64px -24px rgba(0, 0, 0, 0.7);

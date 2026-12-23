@@ -1,4 +1,7 @@
 import { ImageResponse } from "next/og";
+import { TERM_LABELS, FEE_LABEL } from "@/lib/copy";
+import { fmtBps, fmtUsdc } from "@/lib/format";
+import { exampleTerms } from "@/lib/pricing";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 export const alt = `${SITE_NAME}: ${SITE_TAGLINE}`;
@@ -21,6 +24,10 @@ async function font(query: string): Promise<ArrayBuffer> {
   return fetch(url).then((r) => r.arrayBuffer());
 }
 
+/// One ACRED unit 90 days before payout, at a sample fund price.
+const NAV = 1_112_890_000n;
+const X = exampleTerms(90);
+
 /// Share card: the promise on paper, and a term sheet with its stamp.
 export default async function OpenGraphImage() {
   const [roman, italic, sans, sansBold, mono] = await Promise.all([
@@ -31,11 +38,11 @@ export default async function OpenGraphImage() {
     font("Geist+Mono:wght@400"),
   ]);
   const lines: [string, string, boolean][] = [
-    ["Value at NAV", "$1,112.89", false],
-    ["Base", "-0.50%", true],
-    ["Vault usage", "-0.58%", true],
-    ["Time to payout", "-3.97%", true],
-    ["Issuer credit", "-1.50%", true],
+    ["Value at NAV", fmtUsdc(NAV), false],
+    [TERM_LABELS[0], `-${fmtBps(X.baseBps)}`, true],
+    [TERM_LABELS[2], `-${fmtBps(X.timeBps)}`, true],
+    [TERM_LABELS[3], `-${fmtBps(X.creditBps)}`, true],
+    [FEE_LABEL, `-${fmtBps(X.protocolBps)}`, true],
   ];
   return new ImageResponse(
     (
@@ -77,7 +84,7 @@ export default async function OpenGraphImage() {
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: "18px" }}>
               <span style={{ fontSize: 17, color: MUTED, whiteSpace: "nowrap" }}>You receive today</span>
-              <span style={{ fontSize: 50, fontFamily: "Instrument Serif", letterSpacing: "-1px" }}>$1,039.99</span>
+              <span style={{ fontSize: 50, fontFamily: "Instrument Serif", letterSpacing: "-1px" }}>{fmtUsdc((NAV * BigInt(10_000 - X.totalBps)) / 10_000n)}</span>
             </div>
             <div style={{ position: "absolute", top: "-16px", right: "22px", display: "flex", border: `2px solid ${GREEN}`, color: GREEN, background: SHEET, fontFamily: "Geist Mono", fontSize: 16, letterSpacing: "3px", padding: "3px 10px", borderRadius: "3px", transform: "rotate(7deg)" }}>BUY</div>
           </div>

@@ -16,8 +16,8 @@ import type { SaleRow } from "@/lib/salesRows";
 const C = COPY.app.sales;
 
 function Status({ s, now }: { s: SaleRow; now: number }) {
-  return s.status === "paid" ? (
-    <span className="chip-status text-buy">{C.paid}</span>
+  return s.status === "due" ? (
+    <span className="chip-status text-ink-2">{C.due}</span>
   ) : (
     <span className="chip-status text-ink-2" title={`Pays in ${timeUntil(s.settleAt, now)}`}>
       {C.waiting}

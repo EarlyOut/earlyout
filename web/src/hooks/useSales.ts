@@ -21,10 +21,11 @@ export function useSales() {
         if (mockEmpty()) return [];
         const now = Math.floor(Date.now() / 1000);
         return mockBook()
-          .claims.filter((c) => c.seller.toLowerCase() === address!.toLowerCase())
+          .claims.filter((c) => c.seller?.toLowerCase() === address!.toLowerCase())
           .map((c) =>
             toSaleRow(
-              { claimId: BigInt(c.claimId), amount: BigInt(c.amount), usdcPaid: BigInt(c.usdcPaid), baseBps: c.baseBps, utilBps: c.utilBps, timeBps: c.timeBps, creditBps: c.creditBps, txHash: c.txHash, blockTime: c.soldAt },
+              { claimId: BigInt(c.claimId), amount: BigInt(c.amount), usdcPaid: BigInt(c.usdcPaid) - (BigInt(c.amount) * BigInt(c.nav) * 50n) / 10n ** 34n, // less the 0.5% fee: what the seller got
+                baseBps: c.discountBps ?? 0, utilBps: 0, timeBps: 0, creditBps: 0, staleBps: 0, protocolBps: 50, txHash: c.txHash, blockTime: c.soldAt },
               { symbol: c.symbol, settleAt: c.settleAt },
               now,
             ),

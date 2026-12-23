@@ -9,7 +9,7 @@ const C = COPY.liquidity;
 export const metadata: Metadata = { title: C.meta.title };
 
 export default function Liquidity() {
-  const risks = [C.risks.issuer, C.risks.impairment, C.risks.withdrawals];
+  const risks = [C.risks.issuer, C.risks.parts, C.risks.late, C.risks.impairment, C.risks.withdrawals, C.risks.early];
   return (
     <>
       <PageHeader glass eyebrow={C.kicker} title={C.title} lede={C.lede} />
@@ -29,7 +29,7 @@ export default function Liquidity() {
       </Section>
 
       <Section layout="split" title={C.earns.title} lede={C.earns.lede}>
-        <SpreadExplorer baseBps={50} utilBps={0} creditBps={150} volBps={800} />
+        <SpreadExplorer />
         <p className="mt-4 text-[14px] leading-relaxed text-ink-2">{C.earns.fees}</p>
       </Section>
 

@@ -8,7 +8,7 @@ export type SaleRow = {
   usdcPaid: string;
   spreadBps: number;
   settleAt: number;
-  status: "waiting" | "paid";
+  status: "waiting" | "due"; // from the payout date alone, not from what the fund has paid
   txHash: string;
   soldAt: number;
 };
@@ -21,6 +21,7 @@ export type SoldFigures = {
   utilBps: number;
   timeBps: number;
   creditBps: number;
+  staleBps: number;
   protocolBps?: number; // Earlyout's sale fee as bps of value, from SaleFeePaid
   txHash: string;
   blockTime: number;
@@ -32,9 +33,9 @@ export function toSaleRow(log: SoldFigures, claim: { symbol: string; settleAt: n
     symbol: claim.symbol,
     amount: log.amount.toString(),
     usdcPaid: log.usdcPaid.toString(),
-    spreadBps: log.baseBps + log.utilBps + log.timeBps + log.creditBps + (log.protocolBps ?? 0),
+    spreadBps: log.baseBps + log.utilBps + log.timeBps + log.creditBps + log.staleBps + (log.protocolBps ?? 0),
     settleAt: claim.settleAt,
-    status: claim.settleAt <= now ? "paid" : "waiting",
+    status: claim.settleAt <= now ? "due" : "waiting",
     txHash: log.txHash,
     soldAt: log.blockTime,
   };

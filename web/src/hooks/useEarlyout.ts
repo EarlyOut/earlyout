@@ -1,8 +1,9 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Address } from "viem";
+import type { ClaimPosition } from "@/lib/types";
 import { useAccount } from "wagmi";
 import { source } from "@/lib/source";
 import { MODE } from "@/lib/addresses";
@@ -80,15 +81,21 @@ export function useWithdraw() {
   return useMutation({ mutationFn: (amount: bigint) => source.withdraw(amount), onSettled: done });
 }
 
+const claimQuery = (claimId: bigint | undefined, amount: bigint | null) => ({
+  queryKey: ["claim", claimId?.toString(), amount?.toString()],
+  queryFn: () => source.claimPosition(claimId!, amount ?? undefined),
+  refetchInterval: 30_000,
+});
+
 /// What the vault holds in a claim and what `amount` of it costs a buyer.
 export function useClaimPosition(claimId: bigint | undefined, amount: bigint | null) {
-  return useQuery({
-    queryKey: ["claim", claimId?.toString(), amount?.toString()],
-    queryFn: () => source.claimPosition(claimId!, amount ?? undefined),
-    enabled: claimId !== undefined,
-    refetchInterval: 30_000,
-    placeholderData: (prev) => prev,
-  });
+  return useQuery({ ...claimQuery(claimId, amount), enabled: claimId !== undefined, placeholderData: (prev) => prev });
+}
+
+/// The same for several whole claims, keyed by claim id. Shares useClaimPosition's cache.
+export function useClaimPositions(ids: bigint[]): Map<bigint, ClaimPosition> {
+  const results = useQueries({ queries: ids.map((id) => claimQuery(id, null)) });
+  return new Map(results.flatMap((r) => (r.data ? [[r.data.claimId, r.data] as const] : [])));
 }
 
 export function useBuy() {

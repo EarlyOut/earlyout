@@ -12,11 +12,13 @@ const q: Quote = {
   utilBps: 12,
   timeBps: 398,
   creditBps: 150,
+  staleBps: 3,
   protocolBps: 50,
   payout: 1_039_990n,
   saleFee: 5_564n,
   capacityLeft: 5_000_000n,
   settleAt: 99,
+  expectedWait: 90,
   value: 1_112_890n,
 };
 

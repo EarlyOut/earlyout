@@ -19,7 +19,7 @@ const findings: [string, string, string][] = [
 const trust: [string, string, string][] = [
   ["Ops wallet", "Owns every contract", "Can list funds and set terms"],
   ["Oracle forwarder", "Ops wallet", "Can write NAV and issuer status"],
-  ["Keeper", "Anyone", "Must call settle at maturity"],
+  ["Keeper", "Anyone", "Must call settle at maturity, and can mark a late claim down"],
   ["Stand-ins", "Fund, issuer, status API", "The real ones are permissioned"],
 ];
 

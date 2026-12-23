@@ -1,23 +1,39 @@
 import "server-only";
 import { erc20Abi, parseAbiItem, type Address } from "viem";
 import { addresses } from "@/lib/addresses";
-import { vaultAbi, wrapperAbi } from "@/lib/abi";
-import { toBookClaims, type BookClaim, type ClaimMeta, type SoldEntry } from "@/lib/book";
+import { claimBoughtEvent, claimSoldEvent, saleFeePaidEvent, vaultAbi, vaultRolledEvent, wrapperAbi } from "@/lib/abi";
+import { replayBook, toBookClaims, type BookClaim, type BookEvent, type ClaimMeta } from "@/lib/book";
 import { arcPublic } from "@/server/arc";
 import { createScanner } from "@/server/logScan";
 import { deployBlock, MAX_RANGE } from "@/server/logs";
 
-const claimSold = parseAbiItem(
-  "event ClaimSold(uint256 indexed claimId, address indexed receiver, uint256 amount, uint256 usdcPaid, uint256 nav, uint16 baseBps, uint16 utilBps, uint16 timeBps, uint16 creditBps)",
-);
-type SoldLog = Awaited<ReturnType<typeof arcPublic.getLogs<typeof claimSold>>>[number];
+const events = [parseAbiItem(claimSoldEvent), parseAbiItem(vaultRolledEvent), parseAbiItem(claimBoughtEvent), parseAbiItem(saleFeePaidEvent)] as const;
+const getEntries = (address: Address, fromBlock: bigint, toBlock: bigint) => arcPublic.getLogs({ address, events, strict: true, fromBlock, toBlock });
+type EntryLog = Awaited<ReturnType<typeof getEntries>>[number];
+/// The claim whose units a log changed.
+const claimOf = (l: EntryLog) => (l.eventName === "ClaimRolled" ? l.args.newClaimId : l.args.claimId);
 
-let sold: ReturnType<typeof createScanner<SoldLog>> | null = null;
-/// One scanner per server instance over every sale: the first read starts at
-/// the deploy block, later reads only the blocks since.
-function soldScanner() {
-  sold ??= createScanner<SoldLog>({ start: deployBlock(), step: MAX_RANGE, inFlight: 8, maxKeys: 1 });
-  return sold;
+/// Block times are filled in later, for the entries that are still held.
+function toEvent(l: EntryLog): BookEvent {
+  const at = { txHash: l.transactionHash, logIndex: l.logIndex, blockTime: 0 };
+  switch (l.eventName) {
+    case "ClaimSold":
+      return { kind: "added", entry: { ...l.args, ...at } };
+    case "ClaimRolled":
+      return { kind: "added", entry: { claimId: l.args.newClaimId, amount: l.args.amount, usdcPaid: l.args.cost, nav: l.args.nav, ...at } };
+    case "ClaimBought":
+      return { kind: "bought", claimId: l.args.claimId, amount: l.args.amount };
+    case "SaleFeePaid":
+      return { kind: "fee", claimId: l.args.claimId, txHash: l.transactionHash, amount: l.args.amount };
+  }
+}
+
+let entries: ReturnType<typeof createScanner<EntryLog>> | null = null;
+/// One scanner per server instance over every sale, rolled part and buy: the first read starts
+/// at the deploy block, later reads only the blocks since.
+function entryScanner() {
+  entries ??= createScanner<EntryLog>({ start: deployBlock(), step: MAX_RANGE, inFlight: 8, maxKeys: 1 });
+  return entries;
 }
 
 const metaCache = new Map<bigint, Promise<ClaimMeta>>();
@@ -51,38 +67,23 @@ function blockTime(block: bigint): Promise<number> {
   return p;
 }
 
-/// Claims the Vault holds right now, one row per sale, read from Arc: the
-/// Vault's ClaimSold logs, then positions() for what it still holds.
+/// Claims the Vault holds right now, read from Arc: one row per sale and one per
+/// part payment that left something unpaid, less what buyers took, then
+/// positions() for what it still holds.
 export async function openClaims(): Promise<BookClaim[]> {
   const vault = addresses.vault as Address;
   const head = await arcPublic.getBlockNumber();
-  const logs = await soldScanner()("all", head, (fromBlock, toBlock) =>
-    arcPublic.getLogs({ address: vault, event: claimSold, fromBlock, toBlock }),
-  );
-  const ids = [...new Set(logs.map((l) => l.args.claimId!))];
+  const logs = await entryScanner()("all", head, (fromBlock, toBlock) => getEntries(vault, fromBlock, toBlock));
+  const ids = [...new Set(logs.map(claimOf))];
   const [positions, metas] = await Promise.all([
     Promise.all(ids.map((id) => arcPublic.readContract({ address: vault, abi: vaultAbi, functionName: "positions", args: [id] }))),
     Promise.all(ids.map(claimMeta)),
   ]);
   const held = new Map(ids.map((id, i) => [id, (positions[i] as readonly bigint[])[0]]));
   const meta = new Map(ids.map((id, i) => [id, metas[i]]));
+  const blocks = new Map(logs.map((l) => [`${l.transactionHash}:${l.logIndex}`, l.blockNumber]));
+  const live = replayBook(logs.map(toEvent)).filter((e) => (held.get(e.claimId) ?? 0n) > 0n);
+  const rows = await Promise.all(live.map(async (e) => ({ ...e, blockTime: await blockTime(blocks.get(`${e.txHash}:${e.logIndex}`)!) })));
   const now = Math.floor(Date.now() / 1000);
-  const live = logs.filter((l) => (held.get(l.args.claimId!) ?? 0n) > 0n && (meta.get(l.args.claimId!)?.settleAt ?? 0) > now);
-  const sales: SoldEntry[] = await Promise.all(
-    live.map(async (l) => ({
-      claimId: l.args.claimId!,
-      receiver: l.args.receiver!,
-      amount: l.args.amount!,
-      usdcPaid: l.args.usdcPaid!,
-      nav: l.args.nav!,
-      baseBps: l.args.baseBps!,
-      utilBps: l.args.utilBps!,
-      timeBps: l.args.timeBps!,
-      creditBps: l.args.creditBps!,
-      txHash: l.transactionHash,
-      logIndex: l.logIndex,
-      blockTime: await blockTime(l.blockNumber),
-    })),
-  );
-  return toBookClaims(sales, held, meta, vault, now);
+  return toBookClaims(rows, held, meta, vault, now);
 }

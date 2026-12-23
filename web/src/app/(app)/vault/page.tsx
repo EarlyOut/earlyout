@@ -51,6 +51,11 @@ export default function VaultPage() {
   const max = mode === "deposit" ? usdcSpendable : account.data?.maxWithdraw;
   const over = amount !== null && max !== undefined && amount > max;
   const can = amount !== null && amount > 0n && !over && wallet.isConnected && !busy && !paused;
+  // Say which it is: a gate or a late payout can last weeks. While an issuer failure is
+  // waiting to be marked down, withdrawals are paused too, so that message comes first.
+  const inPool = (funds.data ?? []).filter((f) => f.deployedUsdc > 0n && !f.impaired);
+  const failing = inPool.some((f) => f.status === 1);
+  const slow = failing ? undefined : inPool.find((f) => f.lateClaims > 0 || f.fillBps < 10_000);
   const err = deposit.error ?? withdraw.error;
 
   async function go() {
@@ -66,7 +71,8 @@ export default function VaultPage() {
 
   const v = vault.data;
   const util = v && v.totalAssets > 0n ? Number((v.deployed * 10000n) / v.totalAssets) : 0;
-  const held = book.data?.claims ?? [];
+  // A claim past its payout date may never earn the rest, so it is left out of this figure.
+  const held = (book.data?.claims ?? []).filter((c) => c.status === "open");
   const sum = positionsSummary(held);
 
   return (
@@ -144,7 +150,7 @@ export default function VaultPage() {
             </div>
             {paused && (
               <p className="mt-3 text-[13px] text-refuse">
-                {mode === "deposit" ? "Deposits" : "Withdrawals"} are paused for a moment while a fund problem is being handled.
+                {mode === "deposit" && slow ? C.slowFund(slow.symbol) : `${mode === "deposit" ? "Deposits" : "Withdrawals"} are paused while a fund problem is being handled.`}
               </p>
             )}
             {over && <p className="mt-3 text-[13px] text-refuse">{mode === "deposit" ? "That is more USDC than you can deposit. Keep 0.10 USDC for fees." : "That is more than you can take out right now."}</p>}

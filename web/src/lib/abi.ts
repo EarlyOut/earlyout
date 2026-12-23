@@ -3,10 +3,23 @@ import { parseAbi } from "viem";
 /// Exactly the surface the app and indexer use. Verified against
 /// contracts/out after each build; see scripts/check-abi.ts.
 export const quoteStruct =
-  "struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint256 payout; uint256 capacityLeft; uint16 protocolBps; uint256 saleFee; }";
+  "struct Quote { uint8 verdict; string reason; uint256 nav; uint64 navUpdatedAt; uint16 baseBps; uint16 utilBps; uint16 timeBps; uint16 creditBps; uint16 staleBps; uint16 protocolBps; uint64 expectedWait; uint256 payout; uint256 saleFee; uint256 capacityLeft; }";
 
 export const termsStruct =
-  "struct Terms { bool listed; uint64 settlementDelay; uint64 window; uint64 maxAge; uint16 volBps; uint16 creditBps; uint16 recoveryBps; uint256 exposureCapUsdc; string symbol; }";
+  "struct Terms { bool listed; uint64 settlementDelay; uint64 window; uint64 maxAge; uint64 rollPeriod; uint16 volBps; uint16 creditBps; uint16 recoveryBps; uint16 fillBps; uint16 staleBpsPerDay; uint256 exposureCapUsdc; uint256 gatedCapUsdc; string symbol; }";
+
+/// Events the server scans for. One definition, so the scan and the ABI cannot drift.
+export const claimSoldEvent =
+  "event ClaimSold(uint256 indexed claimId, address indexed receiver, uint256 amount, uint256 usdcPaid, uint256 nav, uint16 baseBps, uint16 utilBps, uint16 timeBps, uint16 creditBps, uint16 staleBps)";
+export const claimBoughtEvent = "event ClaimBought(uint256 indexed claimId, address indexed buyer, uint256 amount, uint256 usdcCost)";
+/// Logged in the same transaction as ClaimSold, just before it.
+export const saleFeePaidEvent = "event SaleFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount)";
+/// Vault: the unpaid part of a settled claim moved to the next payout date.
+export const vaultRolledEvent =
+  "event ClaimRolled(uint256 indexed claimId, uint256 indexed newClaimId, uint256 amount, uint256 cost, uint256 nav)";
+/// ClaimWrapper: the same, for any holder that redeemed.
+export const claimRolledEvent =
+  "event ClaimRolled(uint256 indexed claimId, uint256 indexed newClaimId, address indexed holder, uint256 amount)";
 
 export const erc20Abi = parseAbi([
   "function name() view returns (string)",
@@ -29,6 +42,7 @@ export const registryAbi = parseAbi([
   "function getTerms(address fund) view returns (Terms)",
   "function baseBps() view returns (uint16)",
   "function utilSlopeBps() view returns (uint16)",
+  "function moneyBps() view returns (uint16)",
 ]);
 
 export const oracleAbi = parseAbi([
@@ -59,9 +73,10 @@ export const wrapperAbi = parseAbi([
   "function claimFund(uint256 claimId) view returns (address)",
   "function claimSettleAt(uint256 claimId) view returns (uint64)",
   "function collect(uint256 claimId) returns (uint256 usdcCollected)",
-  "function redeem(uint256 claimId, uint256 amount) returns (uint256 usdcPaid)",
+  "function redeem(uint256 claimId, uint256 amount) returns (uint256 usdcPaid, uint256 newClaimId, uint256 rolled)",
   "event ClaimMinted(uint256 indexed claimId, address indexed fund, uint64 settleAt, address indexed owner, uint256 amount)",
   "event ClaimRedeemed(uint256 indexed claimId, address indexed holder, uint256 amount, uint256 usdcPaid)",
+  claimRolledEvent,
 ]);
 
 export const vaultAbi = parseAbi([
@@ -70,7 +85,7 @@ export const vaultAbi = parseAbi([
   "function quoteFund(address fund, uint256 amount) view returns (Quote)",
   "function sell(uint256 claimId, uint256 amount, uint256 minPayout, address receiver) returns (uint256)",
   "function buyPrice(uint256 claimId, uint256 amount) view returns (uint256)",
-  "function positions(uint256 claimId) view returns (uint256 amount, uint256 cost, uint256 value0, uint256 target, uint256 rate, uint64 t0, uint64 settleAt, bool folded, uint256 grossTarget)",
+  "function positions(uint256 claimId) view returns (uint256 amount, uint256 cost, uint256 value0, uint256 target, uint256 rate, uint256 grossTarget, uint64 t0, uint64 settleAt, bool folded, uint16 feeShareBps, uint8 lateStage, uint64 markedAt)",
   "function fold(address fund, uint256 maxSteps)",
   "function positionValue(uint256 claimId) view returns (uint256)",
   "function sharePrice() view returns (uint256)",
@@ -78,6 +93,7 @@ export const vaultAbi = parseAbi([
   "function settle(uint256 claimId) returns (uint256)",
   "function markImpaired(address fund)",
   "function impaired(address fund) view returns (bool)",
+  "function lateCount(address fund) view returns (uint256)",
   "function fundCost(address fund) view returns (uint256)",
   "function deployedUsdc() view returns (uint256)",
   "function totalAssets() view returns (uint256)",
@@ -91,10 +107,11 @@ export const vaultAbi = parseAbi([
   "function deposit(uint256 assets, address receiver) returns (uint256)",
   "function withdraw(uint256 assets, address receiver, address owner) returns (uint256)",
   "function asset() view returns (address)",
-  "event ClaimSold(uint256 indexed claimId, address indexed receiver, uint256 amount, uint256 usdcPaid, uint256 nav, uint16 baseBps, uint16 utilBps, uint16 timeBps, uint16 creditBps)",
-  "event ClaimBought(uint256 indexed claimId, address indexed buyer, uint256 amount, uint256 usdcCost)",
+  claimSoldEvent,
+  vaultRolledEvent,
+  claimBoughtEvent,
   "event ClaimSettled(uint256 indexed claimId, uint256 usdcCollected)",
-  "event SaleFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount)",
+  saleFeePaidEvent,
   "event PerformanceFeePaid(uint256 indexed claimId, address indexed treasury, uint256 amount)",
   "function protocolBps() view returns (uint16)",
   "function performanceBps() view returns (uint16)",

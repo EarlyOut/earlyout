@@ -27,11 +27,12 @@ async function read(): Promise<State> {
   const [funds, vault] = await Promise.all([
     Promise.all(
       list.map(async (address: Address): Promise<Fund> => {
-        const [terms, nav, impaired, cost, name, symbol] = await Promise.all([
+        const [terms, nav, impaired, cost, late, name, symbol] = await Promise.all([
           client.readContract({ address: addresses.registry, abi: registryAbi, functionName: "getTerms", args: [address] }),
           client.readContract({ address: addresses.oracle, abi: oracleAbi, functionName: "getNav", args: [address] }),
           client.readContract({ address: v, abi: vaultAbi, functionName: "impaired", args: [address] }),
           client.readContract({ address: v, abi: vaultAbi, functionName: "fundCost", args: [address] }),
+          client.readContract({ address: v, abi: vaultAbi, functionName: "lateCount", args: [address] }),
           client.readContract({ address, abi: erc20Abi, functionName: "name" }),
           client.readContract({ address, abi: erc20Abi, functionName: "symbol" }),
         ]);
@@ -46,15 +47,19 @@ async function read(): Promise<State> {
           settlementDelay: Number(terms.settlementDelay),
           window: Number(terms.window),
           maxAge: Number(terms.maxAge),
-          capUsdc: terms.exposureCapUsdc,
+          capUsdc: terms.fillBps < 10_000 ? terms.gatedCapUsdc : terms.exposureCapUsdc,
           deployedUsdc: cost,
           volBps: Number(terms.volBps),
           creditBps: Number(terms.creditBps),
+          staleBpsPerDay: terms.staleBpsPerDay,
+          rollPeriod: Number(terms.rollPeriod),
+          fillBps: terms.fillBps,
+          lateClaims: Number(late),
         };
       }),
     ),
     (async (): Promise<VaultState> => {
-      const [totalAssets, deployed, totalSupply, decimals, idle, baseBps, utilSlopeBps, protocolBps, performanceBps] = await Promise.all([
+      const [totalAssets, deployed, totalSupply, decimals, idle, baseBps, utilSlopeBps, moneyBps, protocolBps, performanceBps] = await Promise.all([
         client.readContract({ address: v, abi: vaultAbi, functionName: "totalAssets" }),
         client.readContract({ address: v, abi: vaultAbi, functionName: "deployedUsdc" }),
         client.readContract({ address: v, abi: vaultAbi, functionName: "totalSupply" }),
@@ -62,11 +67,12 @@ async function read(): Promise<State> {
         client.readContract({ address: USDC_ADDRESS, abi: viemErc20, functionName: "balanceOf", args: [v] }),
         client.readContract({ address: addresses.registry, abi: registryAbi, functionName: "baseBps" }),
         client.readContract({ address: addresses.registry, abi: registryAbi, functionName: "utilSlopeBps" }),
+        client.readContract({ address: addresses.registry, abi: registryAbi, functionName: "moneyBps" }),
         client.readContract({ address: v, abi: vaultAbi, functionName: "protocolBps" }),
         client.readContract({ address: v, abi: vaultAbi, functionName: "performanceBps" }),
       ]);
       const sharePrice = await client.readContract({ address: v, abi: vaultAbi, functionName: "convertToAssets", args: [10n ** BigInt(decimals)] });
-      return { totalAssets, idle, deployed, sharePrice, totalSupply, shareDecimals: decimals, baseBps, utilSlopeBps, protocolBps, performanceBps };
+      return { totalAssets, idle, deployed, sharePrice, totalSupply, shareDecimals: decimals, baseBps, utilSlopeBps, moneyBps, protocolBps, performanceBps };
     })(),
   ]);
   return { funds, vault };
@@ -123,11 +129,13 @@ async function quoteUncached(fund: Address, amount: bigint): Promise<Quote> {
     utilBps: q.utilBps,
     timeBps: q.timeBps,
     creditBps: q.creditBps,
+    staleBps: q.staleBps,
     protocolBps: q.protocolBps,
     payout: q.payout,
     saleFee: q.saleFee,
     capacityLeft: q.capacityLeft,
     settleAt: roundUpToWindow(now + t.settlementDelay, t.window),
+    expectedWait: Number(q.expectedWait),
     value: (amount * q.nav) / 10n ** 30n,
   };
 }
@@ -218,7 +226,8 @@ export function readIssuerFailed(fresh = false): Promise<boolean> {
 }
 
 /// The vault's position in one claim, priced for a buyer. The buy price is the
-/// Vault's own buyPrice(): NAV minus the time and credit terms for the time left.
+/// Vault's own buyPrice(): NAV minus the time and credit terms for the time left,
+/// and never below what the pool carries the claim at.
 export async function readClaimPosition(claimId: bigint, amount?: bigint): Promise<ClaimPosition> {
   const v = addresses.vault;
   const w = addresses.wrapper;
@@ -256,7 +265,9 @@ export async function readClaimPosition(claimId: bigint, amount?: bigint): Promi
     cost,
     nav: t.nav,
     timeBps: q ? q.timeBps : 0,
-    creditBps: t.creditBps,
+    creditBps: q ? q.creditBps : 0,
+    expectedWait: q ? Number(q.expectedWait) : 0,
+    fillBps: t.fillBps,
     amount: units,
     price,
     value: (units * t.nav) / 10n ** 30n,

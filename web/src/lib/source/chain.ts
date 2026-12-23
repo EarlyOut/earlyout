@@ -199,7 +199,8 @@ export const chainSource: Source = {
   },
 
   /// At the payout date: collect from the issuer if nobody has yet, then burn the
-  /// claim units for their share of the USDC.
+  /// claim units for their share of the USDC. When the fund paid only part, the rest
+  /// comes back as a claim on its next payout date.
   async redeem(claimId, amount): Promise<Receipt> {
     requireAccount();
     await ensureChain();
@@ -208,15 +209,17 @@ export const chainSource: Source = {
     if (h && !h.collected) await send(() => write({ chainId, address: addresses.wrapper, abi: wrapperAbi, functionName: "collect", args: [claimId] }));
     const { hash, receipt } = await send(() => write({ chainId, address: addresses.wrapper, abi: wrapperAbi, functionName: "redeem", args: [claimId, amount] }));
     let payout: bigint | undefined;
+    let rolled: bigint | undefined;
     for (const log of receipt.logs) {
       if (log.address.toLowerCase() !== addresses.wrapper.toLowerCase()) continue;
       try {
         const ev = decodeEventLog({ abi: wrapperAbi, data: log.data, topics: log.topics });
         if (ev.eventName === "ClaimRedeemed") payout = ev.args.usdcPaid;
+        if (ev.eventName === "ClaimRolled") rolled = ev.args.amount;
       } catch {
         /* not ours */
       }
     }
-    return { hash, claimId, payout };
+    return { hash, claimId, payout, rolled };
   },
 };

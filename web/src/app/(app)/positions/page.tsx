@@ -61,7 +61,7 @@ export default function PositionsPage() {
                 <th>Fund</th>
                 <th className="r">Units</th>
                 <th className="r">Paid</th>
-                <th className="r">Worth at payout</th>
+                <th className="r">Worth at fund price</th>
                 <th className="r">Return</th>
                 <th className="r">Pays</th>
               </tr>
@@ -76,6 +76,7 @@ export default function PositionsPage() {
                       <span className="flex items-center gap-3">
                         <FundMark symbol={c.symbol} size={24} />
                         <span className="font-medium text-ink">{c.symbol}</span>
+                        {c.discountBps === null && <span className="text-[12px] text-muted">{COPY.app.book.rest}</span>}
                       </span>
                     </td>
                     <td className="r num">{fmtUnits(BigInt(c.amount))}</td>
@@ -86,7 +87,7 @@ export default function PositionsPage() {
                     </td>
                     <td className="r">
                       <span className="num block">{fmtDay(c.settleAt)}</span>
-                      <span className="block text-[12px] text-muted">in {timeUntil(c.settleAt, now)}</span>
+                      <span className="block text-[12px] text-muted">{c.status === "due" ? COPY.app.sales.due : `in ${timeUntil(c.settleAt, now)}`}</span>
                     </td>
                   </tr>
                 );
@@ -95,6 +96,7 @@ export default function PositionsPage() {
           </table>
         </div>
       )}
+      {held.length > 0 && <p className="t-caption">{C.note}</p>}
     </div>
   );
 }

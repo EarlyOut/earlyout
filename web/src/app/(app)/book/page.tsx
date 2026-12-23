@@ -31,7 +31,6 @@ export default function BookPage() {
   const symbols = Array.from(new Set(book.data?.claims.map((c) => c.symbol) ?? []));
   const rows = (book.data?.claims ?? []).filter((c) => filter === "all" || c.symbol === filter);
   const sum = positionsSummary(rows);
-  const discount = (c: (typeof rows)[number]) => c.baseBps + c.utilBps + c.timeBps + c.creditBps;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
@@ -60,7 +59,7 @@ export default function BookPage() {
               [
                 ["Open claims", String(rows.length)],
                 ["Paid for them", fmtUsdc(sum.cost)],
-                ["Worth at payout", fmtUsdc(sum.expected, true)],
+                ["Worth at fund price", fmtUsdc(sum.expected, true)],
                 ["Still to be earned", fmtUsdc(sum.profit, true)],
               ] as const
             ).map(([k, v]) => (
@@ -73,10 +72,10 @@ export default function BookPage() {
 
           {rows.length === 0 && <EmptyState art="claims" title={C.empty} action={{ href: "/sell", label: "Sell a redemption" }} />}
 
-          {rows.length > 0 && (
+          {rows.some((c) => c.status === "open") && (
             <section aria-label="Payout timeline">
               <div className="t-label mb-3">When they pay out</div>
-              <ClaimsTimeline claims={rows} now={now} />
+              <ClaimsTimeline claims={rows.filter((c) => c.status === "open")} now={now} />
             </section>
           )}
 
@@ -96,9 +95,9 @@ export default function BookPage() {
                     </div>
                     <div className="mt-1 flex justify-between gap-3 text-[13px] text-ink-2">
                       <span className="num">
-                        {fmtUnits(BigInt(c.amount))} units · {fmtBps(discount(c))} discount
+                        {fmtUnits(BigInt(c.amount))} units · {c.discountBps === null ? C.rest : `${fmtBps(c.discountBps)} discount`}
                       </span>
-                      <span className="num whitespace-nowrap">pays in {timeUntil(c.settleAt, now)}</span>
+                      <span className="num whitespace-nowrap">{c.status === "due" ? COPY.app.sales.due : `pays in ${timeUntil(c.settleAt, now)}`}</span>
                     </div>
                     <div className="mt-1.5">
                       <Proof tx={c.txHash} />
@@ -114,7 +113,7 @@ export default function BookPage() {
                       <th className="r">Units</th>
                       <th className="r">Paid</th>
                       <th className="r">Discount</th>
-                      <th>Sold</th>
+                      <th>Added</th>
                       <th>Pays</th>
                       <th>Held by</th>
                       <th>Proof</th>
@@ -131,10 +130,10 @@ export default function BookPage() {
                         </td>
                         <td className="num r">{fmtUnits(BigInt(c.amount))}</td>
                         <td className="num r">{fmtUsdc(BigInt(c.usdcPaid), true)}</td>
-                        <td className="num r">{fmtBps(discount(c))}</td>
+                        <td className="num r">{c.discountBps === null ? <span className="text-muted">{C.rest}</span> : fmtBps(c.discountBps)}</td>
                         <td className="num text-ink-2">{fmtDay(c.soldAt)}</td>
                         <td className="num">
-                          {fmtDay(c.settleAt)} <span className="text-muted">· in {timeUntil(c.settleAt, now)}</span>
+                          {fmtDay(c.settleAt)} <span className="text-muted">· {c.status === "due" ? "not paid yet" : `in ${timeUntil(c.settleAt, now)}`}</span>
                         </td>
                         <td className="num text-muted">{shortAddr(c.holder)}</td>
                         <td>
@@ -150,7 +149,7 @@ export default function BookPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="t-caption">
-              Read live from the Vault on Arc. A claim leaves the book once it is bought or reaches its payout day.
+              Read live from the Vault on Arc. A claim leaves the book once it is bought or paid. If the fund pays only part, the rest comes back with a new payout date.
             </p>
             <Link href="/buy" className="text-[14px] font-medium text-ink underline underline-offset-4">
               {C.buyLink}

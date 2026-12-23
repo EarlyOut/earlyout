@@ -4,6 +4,7 @@ import { ARC_EXPLORER, Code, PageHeader, Section, contracts } from "@/components
 import { EndpointList } from "@/components/site/EndpointList";
 import { REPO, STUDIO } from "@/components/site/links";
 import { OracleFlow } from "@/components/diagrams/OracleFlow";
+import { addresses } from "@/lib/addresses";
 import { COPY } from "@/lib/copy";
 import { GLOSSARY } from "@/lib/glossary";
 
@@ -63,14 +64,14 @@ export default function Docs() {
         <EndpointList />
         <div className="mt-6">
           <Code>{`curl "https://earlyout.vercel.app/api/quote?fund=0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F&amount=1000000000000000"
-# {"verdict":"BUY","reason":"","nav":"…n","baseBps":50,"utilBps":…,"timeBps":…,"creditBps":150,"payout":"…n","settleAt":…}
+# {"verdict":"BUY","reason":"","nav":"…n","baseBps":50,"utilBps":…,"timeBps":…,"creditBps":…,"staleBps":…,"payout":"…n","settleAt":…,"expectedWait":…}
 # Amounts are base units with an n suffix: USDC has 6 decimals, NAV and fund tokens 18.`}</Code>
         </div>
       </Section>
 
       <Section layout="split" title={C.terminal.title} lede={C.terminal.lede}>
-        <Code>{`cast call 0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0 \\
-  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint256,uint256,uint16,uint256))" \\
+        <Code>{`cast call ${addresses.vault} \\
+  "quoteFund(address,uint256)((uint8,string,uint256,uint64,uint16,uint16,uint16,uint16,uint16,uint16,uint64,uint256,uint256,uint256))" \\
   0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F 1000000000000000 \\
   --rpc-url https://rpc.testnet.arc.io`}</Code>
       </Section>

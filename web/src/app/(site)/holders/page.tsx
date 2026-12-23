@@ -5,17 +5,22 @@ import { SaleFlow } from "@/components/diagrams/SaleFlow";
 import { TermLine, TermSheet } from "@/components/ui/TermSheet";
 import { VerdictStamp } from "@/components/ui/VerdictStamp";
 import { COPY } from "@/lib/copy";
+import { fmtBps } from "@/lib/format";
+import { exampleTerms } from "@/lib/pricing";
 
 const C = COPY.holders;
 
 export const metadata: Metadata = { title: C.meta.title };
 
 const T = COPY.terms;
+const X = exampleTerms(90);
 const terms: [string, string, string][] = [
   [T.base.label, "0.50%", T.base.say],
   [T.util.label, "0 to 3.00%", T.util.say],
-  [T.time.label, "3.97% at 90 days", T.time.say],
-  [T.credit.label, "1.50%", T.credit.say],
+  [T.time.label, `${fmtBps(X.timeBps)} at 90 days`, T.time.say],
+  [T.credit.label, `${fmtBps(X.creditBps)} at 90 days`, T.credit.say],
+  [T.stale.label, "0.10% a day", T.stale.say],
+  [T.fee.label, fmtBps(X.protocolBps), T.fee.say],
 ];
 
 export default function Holders() {
@@ -36,12 +41,12 @@ export default function Holders() {
       </Section>
 
       <Section tint layout="split" title={C.anatomy.title} lede={C.anatomy.lede}>
-        <TermSheet raised header="Example · ACRED · 90 days before payout" stamp={{ verdict: "BUY" }}>
+        <TermSheet raised header="Example · ACRED · 90 days before payout · pool idle, price just updated" stamp={{ verdict: "BUY" }}>
           {terms.map(([label, value, hint]) => (
             <TermLine key={label} label={label} hint={hint} value={value} tone="neg" />
           ))}
-          <TermLine label={T.total} value="5.97%" tone="strong" />
-          <TermLine label="You keep" value="94.03% of the fund price" tone="strong" />
+          <TermLine label={T.total} value={fmtBps(X.totalBps)} tone="strong" />
+          <TermLine label="You keep" value={`${fmtBps(10_000 - X.totalBps)} of the fund price`} tone="strong" />
         </TermSheet>
       </Section>
 
