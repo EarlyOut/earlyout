@@ -140,7 +140,7 @@ export function BuyScreen() {
                   </div>
                 </TermSheet>
               </div>
-              <TestTokens need="buy" allowlisted={account?.claimAllowlisted} />
+              <TestTokens need="buy" />
               {buy.isError && <Notice tone="error">{errorMessage(buy.error)}</Notice>}
               {last && !buy.isPending && (
                 <Notice tone="success">

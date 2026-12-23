@@ -64,7 +64,7 @@ export type Account = {
   sharesValue: bigint;
   maxWithdraw: bigint;
   maxDeposit: bigint;
-  claimAllowlisted: boolean; // may hold claims, so may buy one from the vault
+  claimAllowlisted: boolean; // may turn fund tokens into a claim and sell it, or buy one from the vault
 };
 
 /// `rolled`: units a redemption did not pay yet, now a claim on the next payout date.

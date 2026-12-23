@@ -46,7 +46,10 @@ export default function SellPage() {
   // to a different order.
   const fresh = !!q && !quote.isPlaceholderData;
   const busy = sell.isPending;
-  const canSell = !!fund && fresh && q.verdict === "BUY" && amount !== null && amount > 0n && wallet.isConnected && !overBalance && !busy;
+  // ClaimWrapper only takes fund tokens from allowlisted wallets, so the sale
+  // would revert after the approval. Point those wallets at test tokens instead.
+  const blocked = account.data?.claimAllowlisted === false;
+  const canSell = !!fund && fresh && q.verdict === "BUY" && amount !== null && amount > 0n && wallet.isConnected && !blocked && !overBalance && !busy;
 
   async function onSell() {
     if (!fund || !q || !fresh || amount === null) return;
@@ -95,6 +98,8 @@ export default function SellPage() {
                       <Button size="lg" className="w-full" onClick={onSell} disabled={!canSell} loading={busy}>
                         {!wallet.isConnected
                           ? "Connect a wallet to sell"
+                          : blocked
+                          ? "Get test tokens first"
                           : q?.verdict !== "BUY"
                             ? "Sell"
                             : `Sell for ${fmtUsdc(q.payout, q.payout < 10_000n)}`}

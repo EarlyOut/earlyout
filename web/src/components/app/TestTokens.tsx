@@ -12,13 +12,13 @@ const ONE_USDC = 1_000_000n;
 
 /// Testnet only: offers stand-in fund tokens (and the allowlist and gas) when
 /// the connected wallet is not set up for what this screen needs.
-export function TestTokens({ need, allowlisted }: { need: "sell" | "buy" | "deposit"; allowlisted?: boolean }) {
+export function TestTokens({ need }: { need: "sell" | "buy" | "deposit" }) {
   const wallet = useWallet();
   const account = useAccountState().data;
   const get = useGetTestTokens();
   if (!TESTNET || MODE === "mock" || !wallet.isConnected || !account) return null;
   const noFunds = Object.values(account.fundBalances).every((b) => b === 0n);
-  const show = (need === "sell" && noFunds) || (need === "buy" && allowlisted === false) || (need === "deposit" && account.usdc < ONE_USDC);
+  const show = (need === "sell" && noFunds) || (need !== "deposit" && !account.claimAllowlisted) || (need === "deposit" && account.usdc < ONE_USDC);
   if (!show) return null;
   return (
     <aside aria-label={C.title} className="border-y border-hairline bg-surface-2 px-4 py-4">
