@@ -6,7 +6,7 @@ export const SITE_TAGLINE = "Your redemption, paid today.";
 /// The home page's title in search results.
 export const SITE_TITLE = "Earlyout: sell a pending fund redemption for USDC today";
 export const SITE_DESCRIPTION =
-  "Sell a pending redemption in a tokenized fund for USDC today. The price is the fund's Chainlink NAV minus a spread that names every reason, settled on Arc in one transaction.";
+  "Sell a pending redemption in a tokenized fund for USDC today. See the price, and every reason behind it, before you sell. Live on Arc testnet.";
 
 /// Testnet preview: shows the site-wide strip and the test-token helpers.
 /// Set NEXT_PUBLIC_TESTNET=false at mainnet.
@@ -45,5 +45,5 @@ export const PUBLIC_ROUTES = [
 ] as const;
 export type PublicRoute = (typeof PUBLIC_ROUTES)[number];
 
-/// Pages that only mean something to the wallet that opens them: kept out of search.
-export const PRIVATE_ROUTES: readonly PublicRoute[] = ["/sales"];
+/// Kept out of search: one wallet's own page, and screens that are only live figures.
+export const NOINDEX_ROUTES: readonly PublicRoute[] = ["/sales", "/positions", "/book", "/status"];

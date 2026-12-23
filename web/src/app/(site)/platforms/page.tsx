@@ -20,7 +20,7 @@ export default function Platforms() {
           {C.points.map((p, i) => (
             <div key={p.title} className="border-t border-hairline pt-4">
               <div className="t-label">0{i + 1}</div>
-              <h3 className="mt-2 text-[17px] font-medium text-ink">{p.title}</h3>
+              <h2 className="mt-2 text-[17px] font-medium text-ink">{p.title}</h2>
               <p className="mt-1.5 text-[15px] leading-relaxed text-ink-2">{p.body}</p>
             </div>
           ))}

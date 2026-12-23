@@ -155,7 +155,7 @@ export const COPY = {
 
   holders: {
     meta: {
-      title: "Sell a fund redemption early",
+      title: "Sell a tokenized fund redemption early",
       description: "Waiting weeks for a tokenized fund to pay you out? See how to sell the pending redemption for USDC today, what it costs and why. Live on Arc testnet.",
     },
     kicker: "For holders",
@@ -220,7 +220,7 @@ export const COPY = {
 
   platforms: {
     meta: {
-      title: "Early redemptions for your platform",
+      title: "Early fund redemptions for your platform",
       description: "Give your users an early way out of tokenized funds. Quote and sell pending redemptions for USDC with a simple API and open-source contracts.",
     },
     kicker: "For platforms and distributors",
@@ -273,7 +273,7 @@ export const COPY = {
 
   company: {
     meta: {
-      title: "About Earlyout",
+      title: "About Earlyout: who we are and why",
       description: "Earlyout pays holders of tokenized funds today, not on the fund's payout date. Who we are and why we built it.",
     },
     kicker: "Company",
@@ -336,6 +336,10 @@ export const COPY = {
       buy: { title: "Connect a wallet to buy.", body: "Look through the claims first. Nothing is sent until you confirm in your wallet." },
     },
     sell: {
+      meta: {
+        title: "Sell a pending fund redemption for USDC",
+        description: "Pick a tokenized fund, enter an amount and see exactly what you get before you confirm. One transaction, paid in USDC on Arc testnet.",
+      },
       title: "Sell a redemption",
       description: "Pick a fund, enter an amount, and see exactly what you get before you confirm.",
       ticket: "Your sale",
@@ -359,6 +363,10 @@ export const COPY = {
       disconnected: "Connect a wallet to see your sales.",
     },
     vault: {
+      meta: {
+        title: "USDC vault for early fund redemptions",
+        description: "Add test USDC to the pool that buys pending fund redemptions. See its size, share price and spare cash, and take your money out from the same page.",
+      },
       title: "Vault",
       description: "Add USDC to the pool, earn from every early exit, take it out when you like.",
       worth: "Your shares are worth",
@@ -383,6 +391,10 @@ export const COPY = {
       rest: "Unpaid rest",
     },
     buy: {
+      meta: {
+        title: "Buy fund redemption claims at a discount",
+        description: "Buy a waiting fund payout from the pool, below today's fund price, and collect when the fund pays. See the price, payout date and return first.",
+      },
       title: "Buy a claim",
       description: "Buy a waiting payout yourself and collect when the fund pays.",
       ticket: "Buy",
@@ -409,6 +421,10 @@ export const COPY = {
       demoNote: "Testnet only. These send real testnet transactions from the ops wallet.",
     },
     api: {
+      meta: {
+        title: "API for quoting and selling fund redemptions",
+        description: "Add early fund redemptions to your own product. Quote a price, sell a redemption and read every open claim, with working examples.",
+      },
       title: "API and keys",
       description: "Quote, sell and read the book from your own product.",
       requestAccess: "Request access",

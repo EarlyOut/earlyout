@@ -6,7 +6,7 @@ import { pageMeta } from "@/lib/pageMeta";
 
 const C = COPY.app.buy;
 
-export const metadata: Metadata = pageMeta({ path: "/buy", title: C.title, description: C.description });
+export const metadata: Metadata = pageMeta({ path: "/buy", ...C.meta });
 
 export default function Page() {
   return (
