@@ -74,7 +74,8 @@ The redesign revives it as **whole claims only**: a buy takes an entire claim, s
 
 | Item | Source |
 |---|---|
-| Linear accrual of claim value in `totalAssets()` (fixes the open High) | Security review |
+| Deploy gates, part payments, late claims and the new pricing (built and tested, not deployed) | [09-deployment-and-operations.md](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) |
+| Calibrate the pricing terms on real fund history | [10-security.md](10-security.md) |
 | Move NAV delivery from the ops wallet to a decentralised oracle forwarder | [05-oracle.md](05-oracle.md) |
 | A keeper that settles claims at maturity | README "Honest limits" |
 | Platform API keys, sign-in and rate limits | Redesign non-goal for now |
@@ -82,4 +83,4 @@ The redesign revives it as **whole claims only**: a buy takes an entire claim, s
 
 ## Mainnet requirements
 
-The full checklist is in [10-security.md](10-security.md#before-mainnet). In short: fix LP gain sniping, get an independent audit, replace the stand-in issuer, fund tokens and status API with real ones, move NAV delivery from the ops wallet to a decentralised oracle forwarder, put ownership behind a multisig and timelock, automate settlement and alerting, and remove the testnet demo routes. The contracts and deploy script are chain-agnostic; a mainnet deployment is the same script against a different RPC once those are done.
+The full checklist is in [10-security.md](10-security.md#before-mainnet). In short: get an independent audit, replace the stand-in issuer, fund tokens and status API with real ones, move NAV delivery from the ops wallet to a decentralised oracle forwarder, put ownership behind a multisig and timelock, automate settlement and alerting, and remove the testnet demo routes. The contracts and deploy script are chain-agnostic; a mainnet deployment is the same script against a different RPC once those are done.

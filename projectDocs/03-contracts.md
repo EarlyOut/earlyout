@@ -1,16 +1,21 @@
 # 03. Contracts
 
+> **Not deployed yet (23 December 2026).** This page describes the contracts in this repository, which add payout gates, part payments, late claims and risk-based pricing. The contracts live on Arc testnet are the previous version. [09-deployment-and-operations.md](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) has the rollout steps.
+
 Foundry project in `contracts/`. Solidity 0.8.28 (`solc_version` in `foundry.toml`, sources declare `^0.8.24`), EVM version cancun, optimizer on with 200 runs. Libraries: OpenZeppelin Contracts v5.7.0 and forge-std, installed into `contracts/lib/` (not committed).
 
 | Contract | Lines | Inherits |
 |---|---|---|
-| `FundRegistry` | 88 | `Ownable` |
-| `NavOracle` | 122 | `IReceiver` (ERC-165), `Ownable` |
+| `FundRegistry` | 142 | `Ownable` |
+| `NavOracle` | 123 | `IReceiver` (ERC-165), `Ownable` |
 | `FundToken` | 34 | `ERC20`, `Ownable` |
-| `IssuerStub` | 83 | `Ownable` |
+| `IssuerStub` | 156 | `Ownable` |
 | `ClaimToken` | 71 | `ERC1155Supply`, `Ownable` |
-| `ClaimWrapper` | 128 | `ERC1155Holder`, `Ownable` |
-| `Vault` | 336 | `ERC4626`, `ERC1155Holder`, `Ownable`, `ReentrancyGuard` |
+| `ClaimWrapper` | 166 | `ERC1155Holder`, `Ownable` |
+| `ClaimPricer` | 201 | `QuoteTypes`; views only, replaceable |
+| `Vault` | 712 | `ERC4626`, `ERC1155Holder`, `Ownable`, `ReentrancyGuard`, `QuoteTypes` |
+| `UsycSleeve` | 75 | See [UsycSleeve](#usycsleeve) |
+| `QuoteTypes` | 29 | The `Quote` struct and `Verdict` enum shared by the Vault and ClaimPricer |
 | `interfaces/IReceiver` | 9 | `IERC165`; Chainlink's report receiver interface (`onReport`) |
 
 Every `Ownable` contract uses OpenZeppelin's single-step `Ownable`, so `transferOwnership` and `renounceOwnership` are available to the owner (see [10-security.md](10-security.md)).
@@ -27,22 +32,29 @@ Listed funds and their pricing terms. Capped at `MAX_FUNDS = 10` so the vault ca
 | `settlementDelay` | uint64 | Seconds from redemption request to payout. Must be non-zero |
 | `window` | uint64 | Payout dates are rounded up to a multiple of this many seconds (0 = no rounding) |
 | `maxAge` | uint64 | NAV older than this halts trading (seconds) |
-| `volBps` | uint16 | Volatility term, scaled by the square root of years to payout |
-| `creditBps` | uint16 | Issuer credit term |
+| `rollPeriod` | uint64 | Seconds between payout rounds once a claim is paid in part. Non-zero, at most 3,650 days, a multiple of `window` |
+| `volBps` | uint16 | NAV movement term, scaled by the square root of years of expected wait |
+| `creditBps` | uint16 | Issuer credit term, per year of expected wait |
 | `recoveryBps` | uint16 | Value of claims after impairment, in bps of cost. Must be at most 10,000 |
+| `fillBps` | uint16 | Share of a claim each round is expected to pay: 10,000 no gate, 500 to 9,999 gated, 0 paused |
+| `staleBpsPerDay` | uint16 | Charge per day of NAV age |
 | `exposureCapUsdc` | uint256 | Max USDC (6dp) the vault may have deployed in this fund, at cost |
+| `gatedCapUsdc` | uint256 | The same cap while the fund is gated. At most `exposureCapUsdc` |
 | `symbol` | string | Display symbol |
 
-**Globals:** `baseBps` and `utilSlopeBps` (uint16), set in the constructor and by `setGlobals`.
+**Globals:** `baseBps`, `utilSlopeBps` and `moneyBps` (yearly cost of money), uint16, set in the constructor and by `setGlobals`. `reporter` is the ClaimWrapper.
 
 | Function | Access | Notes |
 |---|---|---|
 | `listFund(fund, terms)` | owner | Adds the fund if new (reverts `TooManyFunds` at 10), then sets terms. Re-listing does not duplicate |
-| `setTerms(fund, terms)` | owner | Reverts `NotListed` for an unknown fund |
-| `setGlobals(baseBps, utilSlopeBps)` | owner | |
+| `setTerms(fund, terms)` | owner | Reverts `NotListed` for an unknown fund. Keeps the live `fillBps` and ignores the one passed, so editing a cap cannot lift a gate |
+| `setFill(fund, fillBps)` | owner | Announce a gate, a pause (0) or its end (10,000) |
+| `reportFill(fund, fillBps)` | reporter | Called when a round pays in part. Can only lower the fill; under 500 counts as 0 |
+| `setReporter(address)` | owner | Must be the ClaimWrapper, or a part payment cannot be collected |
+| `setGlobals(baseBps, utilSlopeBps, moneyBps)` | owner | |
 | `isListed`, `getTerms`, `fundCount`, `fundAt(i)`, `funds()` | view | |
 
-Events: `FundListed(fund, symbol)`, `TermsUpdated(fund)`, `GlobalsUpdated(baseBps, utilSlopeBps)`. Errors: `TooManyFunds`, `NotListed(fund)`, `BadTerms` (recoveryBps over 10,000 or zero delay).
+Events: `FundListed(fund, symbol)`, `TermsUpdated(fund)`, `GlobalsUpdated(baseBps, utilSlopeBps, moneyBps)`, `FillUpdated(fund, fillBps, reported)`, `ReporterSet(reporter)`. Errors: `TooManyFunds`, `NotListed(fund)`, `BadTerms` (a limit above is broken), `BadFill(fillBps)`, `OnlyReporter`.
 
 There is no function to delist a fund.
 
@@ -87,12 +99,14 @@ Stand-in for a fund issuer's redemption desk. The owner pre-funds it with USDC.
 | Function | Access | Notes |
 |---|---|---|
 | `requestRedemption(fund, amount)` | anyone | Pulls fund tokens, computes `settleAt = roundUp(block.timestamp + settlementDelay, window)`, records `pending[requester][fund][settleAt] += amount`, returns `settleAt` |
-| `settle(fund, settleAt)` | the requester (reads `pending[msg.sender]`) | Pays `amount * nav / 1e30` USDC to the requester |
+| `settle(fund, settleAt)` | the requester (reads `pending[msg.sender]`) | Pays the fund's share of what is owed at NAV, and files the rest under the next round (`settleAt` plus whole `rollPeriod`s, always in the future). An unpaid part worth under 0.01 USDC is paid with the rest. Returns `Settlement{usdcPaid, rolled, nextSettleAt, nav, fillBps}` |
+| `canSettle(requester, fund, settleAt)` | view | Whether `settle` would pay now, cash included |
+| `setFill(fund, fillBps)` | owner | What the stand-in issuer pays per round. Separate from the registry's expected fill |
 | `setFailed(bool)` | owner | Demo switch for issuer failure; `/api/issuer-status` reports this flag |
 
-`settle` reverts, in order: `IssuerFailed` (stub flag set), `NotDue`, `NothingPending`, `OracleReportsFailure` (oracle status FAILED), `NoNav` (NAV zero), `NavStale` (older than the fund's `maxAge`). All checks run before the pending amount is deleted, so a failed settlement can be retried later (review fix M4).
+`settle` reverts, in order: `IssuerFailed` (stub flag set), `NotDue`, `NothingPending`, `OracleReportsFailure` (oracle status FAILED), `NoNav` (NAV zero), `NavStale` (older than the fund's `maxAge`), `PayoutsPaused` (fill is 0). All checks run before the pending amount is deleted, so a failed settlement can be retried later (review fix M4).
 
-Events: `RedemptionRequested`, `RedemptionSettled`, `FailedSet`. Other errors: `NotListed`, `ZeroAmount`.
+Events: `RedemptionRequested`, `RedemptionSettled`, `RedemptionRolled`, `FillSet`, `FailedSet`. Other errors: `NotListed`, `ZeroAmount`, `BadFill`.
 
 ## ClaimToken
 
@@ -110,20 +124,22 @@ Transfers other than mint and burn require both ends to be allowlisted (batch tr
 
 ## ClaimWrapper
 
-Turns a redemption into a claim, and pays claim holders once the issuer has settled.
+Turns a redemption into a claim, and pays claim holders once the issuer has settled. When the issuer pays part, the rest becomes a claim on the next payout date.
 
 | Function | Access | Notes |
 |---|---|---|
 | `deposit(fund, amount)` | allowlisted caller | Files the redemption and mints the claim to the caller |
 | `depositAndSell(fund, amount, minPayout)` | allowlisted caller | Mints the claim to the wrapper and calls `vault.sell(claimId, amount, minPayout, msg.sender)`. Returns `(claimId, payout)` |
-| `collect(claimId)` | anyone, after `settleAt` | Calls `issuer.settle(fund, settleAt)` once; records USDC collected and the claim's total supply at that moment |
-| `redeem(claimId, amount)` | claim holder, after collect | Burns claims, pays `collected * amount / supplyAtCollect` |
+| `collect(claimId)` | anyone, after `settleAt` | Calls `issuer.settle(fund, settleAt)` once and records the USDC, the NAV, the units left unpaid and the supply they are shared between. On a part payment it also reports the fill to FundRegistry |
+| `canCollect(claimId)` | view | Whether the money is here or can be collected now |
+| `redeem(claimId, amount)` | claim holder, after collect | Burns claims, pays `collected * amount / supplyAtCollect`, and mints the same share of the unpaid units as a claim on the next payout date. Returns `(usdcPaid, newClaimId, rolled)` |
 | `setVault(address)` | owner | Also grants the vault `setApprovalForAll` on the wrapper's claims |
 | `claimFund`, `claimSettleAt`, `isCollected`, `collected` | view | |
+| `unmintedRolled(claimId)` | view | Rolled units whose holders have not redeemed yet. They count toward that claim's supply at its next round |
 
 `_deposit` checks, in order: fund listed (`NotListed`), non-zero amount (`ZeroAmount`), caller on the ClaimToken allowlist (`NotAllowlisted`, review fix M5). Then it pulls the fund tokens, approves the issuer, requests the redemption and mints.
 
-Events: `ClaimMinted(claimId, fund, settleAt, owner, amount)` (on `depositAndSell` the `owner` is the wrapper, not the seller), `ClaimCollected`, `ClaimRedeemed`, `VaultSet`. Errors: `NotListed`, `NotDue`, `AlreadyCollected`, `NotCollected`, `VaultNotSet`, `ZeroAmount`, `NotAllowlisted`.
+Events: `ClaimMinted(claimId, fund, settleAt, owner, amount)` (on `depositAndSell` the `owner` is the wrapper, not the seller), `ClaimCollected`, `ClaimRedeemed`, `ClaimRolled(claimId, newClaimId, holder, amount)`, `VaultSet`. Errors: `NotListed`, `NotDue`, `AlreadyCollected`, `NotCollected`, `VaultNotSet`, `ZeroAmount`, `NotAllowlisted`.
 
 `redeem` does not check the claim allowlist on purpose: a holder removed from the list can still exit.
 
@@ -131,64 +147,74 @@ Events: `ClaimMinted(claimId, fund, settleAt, owner, amount)` (on `depositAndSel
 
 ERC-4626 vault over USDC, name "Earlyout USDC Vault", symbol `eoUSDC`. Decimals offset 6 (`_decimalsOffset`), so shares have 12 decimals and a donation attack costs about 10^6 times what it could win.
 
-**State:** `positions[claimId] = {amount (18dp), cost (6dp), value0 (6dp), target (6dp), rate, t0, settleAt, folded}`, where the carried value runs linearly from `value0` at `t0` at `rate` until the payout date, then holds at `target` (value at purchase NAV) (`positionValue`). Per fund, running totals `accBase` and `accRate` hold the sum of unmatured lines, `maturedValue` the targets of folded positions, and a payout-date queue (`queueHead`) lets `fold(fund, maxSteps)` move matured claims out of the running totals; sales, buys, settlements, deposits and withdrawals fold up to 32 entries each. `fundCost[fund]` (USDC deployed at cost), `impaired[fund]`, `deployedUsdc` (sum of costs).
+**State:** `positions[claimId] = {amount (18dp), cost, value0, target (6dp), rate, grossTarget (6dp), t0, settleAt, folded, feeShareBps, lateStage, markedAt}`. The carried value runs in a straight line from `value0` at `t0` until the payout date, then holds at `target`, the value at the booked NAV net of the performance fee (`positionValue`). Per fund, `accBase` and `accRate` hold the sum of unmatured lines and `maturedValue` the total of claims past their payout date. A payout-date queue (`queueHead`) lets `fold(fund, maxSteps)` move matured claims out of the running totals; sales, buys, settlements, deposits and withdrawals fold up to 32 entries each. `fundCost[fund]` is USDC deployed at cost, `deployedUsdc` their sum, `impaired[fund]` a flag, `lateCount[fund]` the number of claims marked late and neither paid nor written off.
 
 ### Quote struct
 
-`verdict` (0 BUY, 1 REFUSE, 2 HALT), `reason`, `nav`, `navUpdatedAt`, `baseBps`, `utilBps`, `timeBps`, `creditBps`, `payout` (6dp), `capacityLeft` (6dp, cap minus `fundCost`).
+In order: `verdict` (0 BUY, 1 REFUSE, 2 HALT), `reason`, `nav`, `navUpdatedAt`, `baseBps`, `utilBps`, `timeBps`, `creditBps`, `staleBps`, `protocolBps`, `expectedWait` (seconds, gates included), `payout`, `saleFee`, `capacityLeft` (6dp).
+
+`web/scripts/check-abi.ts` compares the web app's copy of this struct with the compiled contracts field by field.
 
 ### Functions
 
 | Function | Access | Notes |
 |---|---|---|
 | `quote(claimId, amount)` | view | Reverts `UnknownClaim` for an id with no metadata |
-| `quoteFund(fund, amount)` | view | Prices a sale before the claim exists, deriving `settleAt` exactly as IssuerStub does. Reverts `FundNotListed` |
+| `quoteFund(fund, amount)` | view | Prices a sale before the claim exists, deriving `settleAt` exactly as IssuerStub does (`ClaimPricer.payoutDate`). Reverts `FundNotListed` |
 | `sell(claimId, amount, minPayout, receiver)` | anyone holding the claim | Requires verdict BUY and `payout >= minPayout`; pulls the claim first, updates accounting, then pays `receiver` |
-| `buyPrice(claimId, amount)` | view | Price a buyer pays the vault: NAV minus the time and credit terms only |
-| `buy(claimId, amount, maxCost)` | allowlisted buyer | Buys a claim the vault holds; reverts `ZeroAmount`, `NotHeld`, `AlreadyDue`, `NotBuyable` (only on HALT), `AboveMaxCost`. Removes a pro-rata share of cost from the position |
-| `settle(claimId)` | anyone, after `settleAt` | Collects through the wrapper if not yet collected, redeems the vault's whole position, removes its cost from `fundCost` and `deployedUsdc` |
+| `buyPrice(claimId, amount)` | view | Price a buyer pays the vault: NAV minus the time and credit terms, and never below the claim's carried value plus Earlyout's share of the gain. See [04-pricing.md](04-pricing.md#buyer-price) |
+| `buy(claimId, amount, maxCost)` | allowlisted buyer | Buys a claim the vault holds; reverts `ZeroAmount`, `NotHeld`, `AlreadyDue`, `NotBuyable` (only on HALT), `AboveMaxCost`. Removes a pro-rata share of cost and value, and pays the performance fee before the claim moves |
+| `settle(claimId)` | anyone, after `settleAt` | Collects through the wrapper if not yet collected, redeems the vault's whole position and pays the performance fee on the paid part. Any unpaid part is booked under the next payout date with its share of the cost |
+| `markOverdue(claimId)` | anyone | Marks an unpaid claim down in two steps, or settles it if the money is there. See [below](#gates-part-payments-and-late-claims) |
+| `writeOff(claimId)` | owner | For a claim already at recovery value: stops it holding deposits closed. A later payment still reaches the pool |
+| `setPricer(pricer)` | owner | Replaces the pricing contract. Markdowns follow the new one at once |
 | `markImpaired(fund)` | anyone, while the oracle reports FAILED | Sets `impaired[fund]`; idempotent, re-emits on repeat |
 | `clearImpaired(fund)` | owner, once the oracle no longer reports FAILED | |
 | `idleUsdc()` | view | The vault's USDC balance |
-| `totalAssets()` | view | Idle USDC plus, for each listed fund, `fundCost` (times `recoveryBps / 10,000` if impaired) |
+| `totalAssets()` | view | Cash, sleeve included, plus each fund's carried value less any gate markdown, or cost times `recoveryBps / 10,000` if impaired |
 | `sharePrice()` | view | `convertToAssets(10 ** decimals())`, USDC per whole share |
 | `maxDeposit`, `maxMint`, `maxWithdraw`, `maxRedeem` | view | Overridden for the LP lock and the idle-USDC cap below |
 
-Events: `ClaimSold(claimId, receiver, amount, usdcPaid, nav, baseBps, utilBps, timeBps, creditBps)`, `ClaimBought(claimId, buyer, amount, usdcCost)`, `ClaimSettled(claimId, usdcCollected)`, `FundImpaired(fund)`, `FundRecovered(fund)`, plus the standard ERC-4626 events.
+Events: `ClaimSold(claimId, receiver, amount, usdcPaid, nav, baseBps, utilBps, timeBps, creditBps, staleBps)`, `ClaimBought(claimId, buyer, amount, usdcCost)`, `ClaimSettled(claimId, usdcCollected)`, `ClaimRolled(claimId, newClaimId, amount, cost, nav)`, `ClaimMarkedLate(claimId, stage, value)`, `ClaimWrittenOff(claimId)`, `PricerSet(pricer)`, `FundImpaired(fund)`, `FundRecovered(fund)`, plus the standard ERC-4626 events.
 
-Errors: `NotBuyable(verdict, reason)`, `BelowMinPayout`, `AboveMaxCost`, `ZeroAmount`, `UnknownClaim`, `NotHeld`, `NotDue`, `AlreadyDue`, `IssuerNotFailed`, `IssuerStillFailed`, `NotImpaired`, `FundNotListed`.
+Errors: `NotBuyable(verdict, reason)`, `BelowMinPayout`, `AboveMaxCost`, `ZeroAmount`, `UnknownClaim`, `NotHeld`, `NotDue`, `AlreadyDue`, `IssuerNotFailed`, `IssuerStillFailed`, `NotImpaired`, `FundNotListed`, `NotOverdue`, `NotAtRecovery`, `BadPricer`, `FeeTooHigh`, `BadTreasury`, `SleeveNotEmpty`, `SleeveShort`.
 
-`sell`, `buy` and `settle` are `nonReentrant`.
+`sell`, `buy`, `settle` and `markOverdue` are `nonReentrant`.
+
+The Vault compiles to 24,076 bytes, 500 under the EVM limit. That is why pricing is a separate contract, and why new Vault code needs room made for it first.
 
 ### Fees
 
 | Item | What it does |
 |---|---|
-| `protocolBps`, `setProtocolFee(uint16)` | Sale fee in bps of claim value, a fifth spread term; owner-only, capped at `MAX_PROTOCOL_BPS = 200` |
+| `protocolBps`, `setProtocolFee(uint16)` | Sale fee in bps of claim value, the last term the seller pays; owner-only, capped at `MAX_PROTOCOL_BPS = 200` |
 | `performanceBps`, `setPerformanceFee(uint16)` | Earlyout's share of each claim's realised gain; owner-only, capped at `MAX_PERFORMANCE_BPS = 3000` |
 | `treasury`, `setTreasury(address)` | Where both fees go; never zero, never the vault. Starts as the deployer |
-| `performanceFee(cost, target, grossTarget, received)` | Pure: the fee `settle` charges |
+| `performanceFee(cost, received, feeShareBps)` | Pure: the fee on a realised gain, zero on a loss |
 | `SaleFeePaid(claimId, treasury, amount)` | Emitted in `sell` when the sale fee is above zero |
-| `PerformanceFeePaid(claimId, treasury, amount)` | Emitted in `settle` when the performance fee is above zero |
+| `PerformanceFeePaid(claimId, treasury, amount)` | Emitted in `settle` and `buy` when the performance fee is above zero |
 
-`Quote` gains `protocolBps` and `saleFee` (appended after `capacityLeft`). `Position` gains `grossTarget`, and its `target` is now net of the performance fee. Tests: `test/VaultFees.t.sol`, plus `test_snipingNoLongerPaysWithFees` in `test/VaultAccrual.t.sol`.
+Tests: `test/VaultFees.t.sol`, plus `test_snipingNoLongerPaysWithFees` in `test/VaultAccrual.t.sol`.
 
 ### Verdict order
 
-`_quote` fills in the price fields first, then returns the first verdict that matches:
+`ClaimPricer.quote` fills in the price fields first, then returns the first verdict that matches:
 
 | # | Condition | Verdict | Reason string |
 |---|---|---|---|
 | 1 | Oracle status is FAILED | HALT | `Issuer reports failure` |
-| 2 | NAV is zero, or `block.timestamp - updatedAt > maxAge` (only when `updatedAt` is in the past) | HALT | `NAV is stale` |
+| 2 | NAV is zero, or older than `maxAge` | HALT | `NAV is stale` |
 | 3 | `impaired[fund]` | HALT | `Fund is impaired` |
 | 4 | Fund not listed | REFUSE | `Fund not listed` |
-| 5 | `amount == 0` | REFUSE | `Amount is zero` |
-| 6 | Seconds to payout is zero | REFUSE | `Claim is already due` |
-| 7 | Total spread at or above 10,000 bps | REFUSE | `Spread too wide` |
-| 8 | `fundCost[fund] + payout > exposureCapUsdc` | REFUSE | `Over the fund cap` |
-| 9 | `idleUsdc() < payout` | REFUSE | `Vault short of USDC` |
-| 10 | otherwise | BUY | empty |
+| 5 | `fillBps == 0` | REFUSE | `Fund has paused payouts` |
+| 6 | `lateCount[fund] > 0` | REFUSE | `Fund is late to pay` |
+| 7 | `amount == 0` | REFUSE | `Amount is zero` |
+| 8 | The payout rounds to zero | REFUSE | `Amount too small` |
+| 9 | Seconds to payout is zero | REFUSE | `Claim is already due` |
+| 10 | Total spread at or above 10,000 bps | REFUSE | `Spread too wide` |
+| 11 | `payout + saleFee > capacityLeft` | REFUSE | `Over the fund cap` |
+| 12 | Cash, sleeve included, is below `payout + saleFee` | REFUSE | `Vault short of USDC` |
+| 13 | otherwise | BUY | empty |
 
 HALT outranks REFUSE, so a failed issuer always reads HALT whatever the amount. `quoteFund` reverts for an unlisted fund before reaching check 4; check 4 is reachable through `quote(claimId, …)` for a claim whose fund was later unlisted, which the registry cannot currently do.
 
@@ -218,43 +244,70 @@ The issuer pays at the NAV stored at collection time, not the NAV at sale. Whoev
 
 ### Impairment and the LP lock
 
-When the oracle reports FAILED, quotes halt at once, but `totalAssets()` only drops when someone calls `markImpaired`. To stop LPs trading against a share price that is about to move, `_lpLock()` checks every fund the vault has money in:
+When the oracle reports FAILED, quotes halt at once, but `totalAssets()` only drops when someone calls `markImpaired`. A gate or a late claim also marks value down that may come back when the fund pays. To stop LPs trading against a share price that is about to move, `_lpLock()` checks every fund the vault has money in:
 
 | Lock | Condition (for any fund with `fundCost > 0`) | Effect |
 |---|---|---|
-| 0 | Oracle and impairment flags agree | Deposits and withdrawals open |
-| 1 | Oracle says OK but the fund is still marked impaired | `maxDeposit` and `maxMint` return 0; exits stay open |
+| 0 | Oracle and impairment flags agree, no gate, no late claim | Deposits and withdrawals open |
+| 1 | Oracle says OK but the fund is still marked impaired; or the fund is gated or paused; or it has a claim marked late | `maxDeposit` and `maxMint` return 0; exits stay open |
 | 2 | Oracle says FAILED but `markImpaired` has not run | All four `max*` functions return 0 |
 
-`markImpaired` is permissionless, so lock 2 ends with one call. Lock 1 ends when the owner calls `clearImpaired`.
+`markImpaired` is permissionless, so lock 2 ends with one call. Lock 1 ends when the owner calls `clearImpaired`, when the fill returns to 10,000, or when the late claim is paid or written off.
+
+### Gates, part payments and late claims
+
+**A gate starts** when the owner calls `FundRegistry.setFill`, or when a round pays in part and `collect` reports the share. In the same transaction new quotes use the longer expected wait and the lower cap, and the vault's claims in that fund are marked down by the cost of the extra wait: `(moneyBps + creditBps) × extraWait`. The markdown never goes below the value the claims would have if the fund were impaired. Only the owner can lift a gate.
+
+**A part payment** (`settle`) pays the vault for the filled share and books the rest as a claim one `rollPeriod` later, at the NAV the round paid, less the cost of waiting until then. Cost is split by units. Rounds repeat until the claim is paid.
+
+**A sale during a gate** is booked above its cost by exactly the gate's markdown, so the sale itself does not move the share price.
+
+**A late claim** is marked down by anyone calling `markOverdue`:
+
+| Stage | When | Carried at |
+|---|---|---|
+| 1 | More than 3 days after the payout date (`LATE_GRACE`) | At most its cost |
+| 2 | More than 30 days after stage 1 (`LATE_RECOVERY`) | At most `recoveryBps` of cost |
+| 3 | The owner calls `writeOff` | Unchanged; no longer blocks deposits or purchases |
+
+If the money can be collected, `markOverdue` settles the claim instead. It asks `canCollect` first rather than catching a failed settle, so a caller cannot force a markdown by sending too little gas. It reverts for an impaired fund, which is already written down. While a claim is at stage 1 or 2 the vault buys nothing more from that fund. A stale NAV also makes a claim uncollectable, so if our NAV pushes stop for more than 96 hours, a healthy unpaid claim past its grace period can be marked late. Settling it brings the full amount in.
 
 ### Withdrawals
 
-`maxWithdraw` and `maxRedeem` are capped at idle USDC, so the vault never has to sell claims to pay an LP. An LP whose share value exceeds idle USDC waits for settlements.
+`maxWithdraw` and `maxRedeem` are capped at cash (idle USDC plus the sleeve), so the vault never has to sell claims to pay an LP. An LP whose share value exceeds that waits for settlements.
 
 ### Invariants
 
 - `deployedUsdc == sum(fundCost[f])` over listed funds, and each `fundCost[f]` equals the sum of `positions[id].cost` for that fund's claims. Every subtraction mirrors an earlier addition; `buy` removes `cost * amount / held` (rounded down).
 - A claim moves to the vault before USDC leaves it (`sell`), and USDC arrives before a claim leaves (`buy`).
-- `totalAssets()` is idle USDC plus each open claim's carried value (or cost times `recoveryBps` for an impaired fund). It changes when USDC moves in or out, as time passes (carried values accrue toward the payout date), on a buy above or below the carried value, at settlement (carried value replaced by collected USDC, so only NAV drift moves it), and on impairment marking or clearing. A sale is neutral: idle falls and carried value rises by the same amount.
+- `totalAssets()` is idle USDC plus each open claim's carried value (or cost times `recoveryBps` for an impaired fund). Both are after any gate markdown. It changes when USDC moves in or out, as time passes (carried values accrue toward the payout date), when a fill or a pricer setting changes, when a claim is marked late, on a buy above the carried value, at settlement (carried value replaced by collected USDC, so only NAV drift moves it), and on impairment marking or clearing. A sale is neutral: idle falls and carried value rises by the same amount.
 - The `totalAssets` loop is bounded by `MAX_FUNDS = 10`.
 - Only listed fund tokens enter the wrapper; only the wrapper mints or burns claims; only allowlisted addresses hold transferred claims.
 
 ## Tests
 
-81 tests in `contracts/test/`, sharing setup in `Base.t.sol` (a `MockUSDC` with 6 decimals in `test/mocks/`).
+180 tests in `contracts/test/`, sharing setup in `Base.t.sol` (a `MockUSDC` with 6 decimals in `test/mocks/`).
 
 | File | Tests | Covers |
 |---|---|---|
-| `Vault.t.sol` | 18 | Four-term quotes, sell, utilisation, cap and idle refusals, stale and failed halts, impairment, withdraw cap, minPayout, buy and maxCost, settlement gain, `quoteFund` parity |
-| `ReviewFixes.t.sol` | 13 | The five Medium fixes from the Arc Studio review |
-| `NavOracle.t.sol` | 7 | Forwarder check, 6/8/18 decimal normalisation, timestamp rules, status, ERC-165 |
+| `ClaimPricer.t.sol` | 13 | The price table, each term, gates, verdicts, markdown bounds |
 | `ClaimToken.t.sol` | 5 | Id derivation, wrapper-only mint, allowlist, one-time wrapper |
 | `ClaimWrapper.t.sol` | 5 | Deposit, unlisted fund, depositAndSell, collect and pro-rata redeem, early collect |
-| `FundRegistry.t.sol` | 5 | Listing, 10-fund cap, relist, bad terms, owner-only |
-| `IssuerStub.t.sol` | 5 | Window rounding, NAV payout, early and failed settle, unlisted fund |
-| `FundToken.t.sol` | 3 | Allowlist and owner-only mint |
+| `DeployGates.t.sol` | 2 | The rollout script end to end, including a part payment on what it deploys |
 | `EndToEnd.t.sol` | 2 | Sell, wait, settle; issuer fails after a sale |
+| `FundRegistry.t.sol` | 10 | Listing, 10-fund cap, term limits, fills, reporter, owner-only |
+| `FundToken.t.sol` | 3 | Allowlist and owner-only mint |
+| `IssuerStub.t.sol` | 5 | Window rounding, NAV payout, early and failed settle, unlisted fund |
+| `NavOracle.t.sol` | 7 | Forwarder check, decimal normalisation, timestamp rules, status, ERC-165 |
+| `ReviewFixes.t.sol` | 13 | The five Medium fixes from the Arc Studio review |
+| `Rounds.t.sol` | 10 | Part payments through issuer and wrapper: rolling, shared supply, dust, pauses |
+| `UsycSleeve.t.sol` | 6 | Subscribe, redeem, access |
+| `Vault.t.sol` | 18 | Quotes, sell, cap and cash refusals, halts, impairment, buy, settle, `quoteFund` parity |
+| `VaultAccrual.t.sol` | 19 | Linear accrual, folding, the sniping proof of concept |
+| `VaultFees.t.sol` | 21 | Both fees, caps, blending |
+| `VaultGates.t.sol` | 30 | Gates, rolled claims, late claims, write-offs, deposit pauses, and the attacks found in the December review |
+| `VaultRandom.t.sol` | 1 | 300 runs of 60 random actions, checking the accounting after each |
+| `VaultSleeve.t.sol` | 10 | Sleeve accounting and shortfalls |
 
 How to run them without running the whole suite is in [08-development.md](08-development.md).
 
@@ -272,11 +325,13 @@ How to run them without running the whole suite is in [08-development.md](08-dev
 | `INITIAL_NAV_8DP` | 111377320000 | First NAV report (8 decimals, 1113.7732) |
 | `INITIAL_NAV_UPDATED_AT` | `block.timestamp` | Use the feed's own timestamp so later real reports are not rejected as older |
 
-Script terms for both funds: `maxAge` 96 hours, `volBps` 800, `creditBps` 150, `recoveryBps` 4000. ACRED: 90-day delay, 1-day window. ACREDd: 15-minute delay, 5-minute window. Globals: `baseBps` 50, `utilSlopeBps` 300.
+Script terms for both funds: `maxAge` 96 hours, `volBps` 400, `creditBps` 120, `recoveryBps` 4000, `rollPeriod` equal to the delay, no gate. ACRED: 90-day delay, 1-day window. ACREDd: 15-minute delay, 5-minute window. Globals: `baseBps` 50, `utilSlopeBps` 300, `moneyBps` 500.
 
 The live deployment was not made with `forge script`. Arc Studio deployed the same steps one transaction at a time from a TypeScript script (`projectDocs/studio/deploy-earlyout.ts`), with `VAULT_SEED_USDC=0` and `ISSUER_FUND_USDC=0` because Foundry's local simulation cannot execute Arc USDC's blocklist precompile; the vault and issuer were funded from the ops wallet afterwards. See [09-deployment-and-operations.md](09-deployment-and-operations.md).
 
 ## Deployed addresses (Arc testnet, chain 5042002)
+
+These are the live contracts, the version before gates. ClaimPricer is not deployed yet.
 
 From `contracts/deployments/arc-testnet.json` (block 71057910) and `contracts/deployments/arc-testnet-funds.json` (block 71084972). Explorer: https://explorer.testnet.arc.io.
 

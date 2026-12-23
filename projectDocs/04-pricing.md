@@ -1,37 +1,55 @@
 # 04. Pricing
 
-The seller receives the claim's value at NAV, minus a spread made of four named terms. All four terms are returned by the contract and shown before the seller signs.
+> **Not deployed yet (23 December 2026).** This page describes the contracts in this repository, which add payout gates, part payments, late claims and risk-based pricing. The contracts live on Arc testnet are the previous version. [09-deployment-and-operations.md](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) has the rollout steps.
+
+The seller receives the claim's value at NAV, minus a spread made of five named terms and Earlyout's fee. The contract returns every term, and the app shows them before the seller signs.
 
 ```
-value  = amount × NAV                      (USDC, 6dp)
-spread = base + vault usage + time + credit   (bps)
+value  = amount × NAV                                             (USDC, 6dp)
+spread = base + usage + time + credit + stale + Earlyout fee      (bps)
 payout = value × (10,000 − spread) / 10,000
 ```
 
-The formula lives in `Vault._quote` (`contracts/src/Vault.sol`). The browser never computes the price it charges: the sell screen shows `Vault.quoteFund` through `/api/quote`, and `sell` re-runs the quote on chain in the same transaction.
+The formula lives in `ClaimPricer.quote` (`contracts/src/ClaimPricer.sol`), which the Vault calls. The sell screen shows `Vault.quoteFund` through `/api/quote`, and `sell` runs the quote again on chain in the same transaction.
 
-## The four terms
+## Expected wait
 
-| Term | Field | Formula in the contract | Set by |
+Every time-based term uses the expected wait, not just the time to the first payout date. A gated fund pays part of each claim per round, so the average unit waits longer.
+
+```
+extraWait    = (10,000 − fillBps) × rollPeriod / fillBps
+expectedWait = seconds to the payout date + extraWait
+```
+
+`fillBps` is the share of a claim each round is expected to pay. At 10,000 there is no gate and the extra wait is zero. At 3,333 with 90-day rounds it is about 180 days. A paused fund (0) is treated as paying 500, the smallest share the registry accepts. This is an average: the last unit takes longer.
+
+## The terms
+
+| Term | Field | Formula | Set by |
 |---|---|---|---|
-| Base | `baseBps` | `registry.baseBps()` | FundRegistry global |
-| Vault usage | `utilBps` | `utilSlopeBps × deployedUsdc / totalAssets()` (0 when total assets are 0) | FundRegistry global slope, vault state |
-| Time to payout | `timeBps` | `volBps × sqrt(secondsToPayout × 1e18 / YEAR) / 1e9`, with `YEAR = 365 days` | Per-fund `volBps` |
-| Issuer credit | `creditBps` | `terms.creditBps` | Per fund |
+| Base | `baseBps` | `registry.baseBps()` | Global |
+| Vault usage | `utilBps` | `utilSlopeBps` × the average of usage before and after the sale, each capped at 100% | Global slope, vault state |
+| Waiting time | `timeBps` | `moneyBps × wait + volBps × √wait`, wait in years | Global `moneyBps`, per-fund `volBps` |
+| Fund risk | `creditBps` | `terms.creditBps × wait`, wait in years | Per fund |
+| Price age | `staleBps` | `staleBpsPerDay × NAV age in days` | Per fund |
+| Earlyout fee | `protocolBps` | `Vault.protocolBps` | Vault owner |
 
-Notes:
+Why each one has this shape:
 
-- **Time** is volatility × √(years to payout). `Math.sqrt` is OpenZeppelin's integer square root on a value scaled by 1e18, so the result is scaled by 1e9 and divided back out. Every step rounds down.
-- **Seconds to payout** is `settleAt − block.timestamp`, where `settleAt = roundUp(block.timestamp + settlementDelay, window)`. A window of 1 day means a 90-day fund pays between 90 and 91 days out depending on the time of day.
-- **Vault usage** rises as more of the vault's assets are tied up in claims, so the vault charges more as it fills. It uses the vault-wide `deployedUsdc`, not the fund's.
-- Each term is clamped to `uint16` (65,535 bps) by `_toBps`. If the total reaches 10,000 bps the payout is zero and the verdict is REFUSE ("Spread too wide").
-- The spread terms do not depend on the sale amount, except through the vault-usage term after the sale lands.
+- **Usage counts the sale itself**, so a large sale pays for the room it takes and splitting it gains next to nothing.
+- **Time has two parts.** Money tied up costs the same each day, so that part is linear. NAV can drift either way, and drift grows with the square root of time.
+- **Fund risk grows with the wait.** A fund has more time to fail in 90 days than in 7. It used to be a flat charge.
+- **Price age** charges for a NAV that may have moved since it was published. Past `maxAge` the quote is HALT.
+
+Each term is worked out at 1e18 precision and rounded to the nearest basis point. If the total reaches 10,000 bps the payout is zero and the verdict is REFUSE ("Spread too wide").
+
+`settleAt = roundUp(block.timestamp + settlementDelay, window)`, so with a 1-day window a 90-day fund pays between 90 and 91 days out.
 
 ## Earlyout's fees
 
-- **Sale fee (`protocolBps`, 50 on testnet).** A fifth spread term the seller pays: `spread = base + util + time + credit + protocolBps`, `payout = value * (10000 - spread) / 10000`, `saleFee = value * protocolBps / 10000`. The fee goes to `treasury` in the sale transaction. The claim's cost is `payout + saleFee`, because both leave the pool's cash, so liquidity providers earn the four terms exactly as before. The cap and cash checks cover `payout + saleFee`.
-- **Performance fee (`performanceBps`, 1000 on testnet).** At sale the position records `grossTarget` (the claim at the purchase NAV) and accrues toward the net `target = grossTarget - gain * performanceBps / 10000`, where `gain = grossTarget - cost`. At `settle`, `fee = (received - cost) * (grossTarget - target) / (grossTarget - cost)`, zero on a loss or when the fund is impaired. NAV drift between sale and payout is split in the same ratio. Sales into one claim at different rates blend through `grossTarget` and `target`.
-- Caps fixed in code: `MAX_PROTOCOL_BPS = 200`, `MAX_PERFORMANCE_BPS = 3000`. A rate change applies to later sales only.
+- **Sale fee (`protocolBps`, 50 on testnet).** The seller pays it on top: `saleFee = value × protocolBps / 10,000`, sent to `treasury` in the sale transaction. The claim's cost is `payout + saleFee`, because both leave the pool's cash. The cap and cash checks cover both.
+- **Performance fee (`performanceBps`, 1000 on testnet).** Earlyout's share of each claim's realised gain: `(received − cost) × feeShare / 10,000`, zero on a loss or while the fund is impaired. It is paid when a claim settles, on each part payment, and when the vault sells a claim on. A claim keeps the rate it was bought under; sales at different rates blend by cost.
+- Caps fixed in code: `MAX_PROTOCOL_BPS = 200`, `MAX_PERFORMANCE_BPS = 3000`.
 
 ## Decimals
 
@@ -46,76 +64,59 @@ So `value = amount × nav / 1e30`: 18 + 18 − 30 = 6 decimals. The same express
 
 ## Parameters per fund
 
-Global terms: `baseBps = 50`, `utilSlopeBps = 300`. Per-fund terms as read from FundRegistry on Arc testnet on 13 November 2026:
+Globals: `baseBps = 50`, `utilSlopeBps = 300`, `moneyBps = 500`. `DeployGates.s.sol` reads each fund's live terms and converts them: `volBps` halves, because the cost of money is now its own term, and `creditBps` is multiplied by 0.8 and becomes yearly. For every fund `rollPeriod` equals the delay, `staleBpsPerDay` is 10, `fillBps` starts at 10,000, the cap is 20 USDC and the cap while gated is 10 USDC.
 
-| Fund | Delay | Window | maxAge | volBps | creditBps | recoveryBps | Cap (USDC) | Offered in app |
-|---|---|---|---|---|---|---|---|---|
-| ACRED | 90 days | 1 day | 96 h | 800 | 150 | 4000 | 20 | Yes |
-| ACREDd | 15 min | 5 min | 96 h | 800 | 150 | 4000 | 20 | Yes |
-| JAAA | 7 days | 1 day | 96 h | 300 | 100 | 8000 | 20 | Yes |
-| USCC | 3 days | 1 day | 96 h | 800 | 100 | 7000 | 20 | Yes |
-| JTRSY | 1 day | 1 h | 96 h | 50 | 25 | 9500 | 20 | No |
-| USTB | 1 day | 1 h | 96 h | 50 | 25 | 9500 | 20 | No |
-| USTBL | 1 day | 1 h | 96 h | 50 | 25 | 9500 | 20 | No |
-| SAFO | 1 day | 1 h | 96 h | 50 | 25 | 9500 | 20 | No |
-| CASH+ | 1 day | 1 h | 96 h | 50 | 50 | 9000 | 20 | No |
-| Treasury+ | 1 day | 1 h | 96 h | 50 | 50 | 9000 | 20 | No |
+| Fund | Delay | Window | maxAge | volBps | creditBps (yearly) | recoveryBps | Offered in app |
+|---|---|---|---|---|---|---|---|
+| ACRED | 90 days | 1 day | 96 h | 400 | 120 | 4000 | Yes |
+| ACREDd | 15 min | 5 min | 96 h | 400 | 120 | 4000 | Yes |
+| JAAA | 7 days | 1 day | 96 h | 150 | 80 | 8000 | Yes |
+| USCC | 3 days | 1 day | 96 h | 400 | 80 | 7000 | Yes |
+| JTRSY, USTB, USTBL, SAFO | 1 day | 1 h | 96 h | 25 | 20 | 9500 | No |
+| CASH+, Treasury+ | 1 day | 1 h | 96 h | 25 | 40 | 9000 | No |
 
-The 96-hour `maxAge` comes from the original spec: the feeds have 24 to 27 hour heartbeats and may skip weekends, so a tighter limit (for example 26 hours) would halt every Monday.
+These are testnet settings chosen by us. They have not been calibrated against real fund history.
 
-Time term at the nominal delay, for reference:
+The live contracts still use the old terms (ACRED: `volBps` 800, flat `creditBps` 150) and the old formula, `base + usage + volBps × √years + credit + fee`.
 
-| Fund | Seconds to payout | timeBps |
-|---|---|---|
-| ACRED | 90 days | 397 (399 at 91 days) |
-| JAAA | 7 days | 41 |
-| USCC | 3 days | 72 |
-| ACREDd | 15 minutes | 4 |
+The 96-hour `maxAge` comes from the original spec: the feeds have 24 to 27 hour heartbeats and may skip weekends, so a tighter limit would halt every Monday.
 
 ## Worked example
 
-ACRED, 0.001 units, using the live state on 13 November 2026 and assuming exactly 90 days to payout.
+A small ACRED sale exactly 90 days before payout, with 40% of the pool in use and a NAV published just now. All figures in bps, before the Earlyout fee.
 
-| Input | Value |
-|---|---|
-| amount | `1e15` (0.001 units, 18dp) |
-| NAV | `1112612770000000000000` (1,112.61277 USDC, 18dp) |
-| vault `deployedUsdc` / `totalAssets` | 1,364,062 / 7,040,530 (1.364062 / 7.040530 USDC) |
-
-| Step | Calculation | Result |
+| Term | No gate | Paying a third per round |
 |---|---|---|
-| base | global | 50 bps |
-| vault usage | 300 × 1,364,062 / 7,040,530 = 58.12, rounded down | 58 bps |
-| time | 800 × √(90 / 365) = 800 × 0.49656 = 397.25, rounded down | 397 bps |
-| credit | ACRED terms | 150 bps |
-| spread | 50 + 58 + 397 + 150 | 655 bps (6.55%) |
-| value | 1e15 × 1112612770000000000000 / 1e30 | 1,112,612 (1.112612 USDC) |
-| payout | 1,112,612 × 9,345 / 10,000, rounded down | 1,039,735 (1.039735 USDC) |
-| minPayout set by the app | payout × 995 / 1,000 | 1,034,536 (1.034536 USDC) |
+| Expected wait | 90 days | 270 days |
+| Base | 50 | 50 |
+| Usage: 300 × 40% | 120 | 120 |
+| Time: 500 × wait + 400 × √wait | 123.3 + 198.6 = 322 | 369.9 + 344.1 = 714 |
+| Fund risk: 120 × wait | 30 | 89 |
+| Price age | 0 | 0 |
+| **Spread** | **522** | **973** |
 
-Scaled to one whole unit the payout would be 1,039.736633 USDC against a value of 1,112.612770 USDC, but a whole unit would REFUSE on the testnet vault: it exceeds both the 20 USDC cap and the vault's idle USDC. That is why the site's hero quotes 0.001 units and scales the figures (`HERO_PROBE` and `perUnitQuote` in `web/src/lib/perUnit.ts`); the verdict shown is the real one for 0.001 units.
+With the 50 bps fee the seller gets 94.28% of NAV in the first case and 89.77% in the second. An idle pool gives 402 before the fee, and a NAV four days old adds 40.
 
-The `web/test/smoke.test.ts` unit test uses the same four terms (50 + 58 + 397 + 150 = 655).
+`contracts/test/ClaimPricer.t.sol` and `web/test/pricing.test.ts` check the same table, so the contract and the web app cannot drift apart unnoticed.
+
+A whole ACRED unit is worth more than the testnet vault can buy, so the site's hero quotes 0.001 units and scales the figures (`HERO_PROBE` and `perUnitQuote` in `web/src/lib/perUnit.ts`). The verdict shown is the real one for 0.001 units.
 
 ## Capacity
 
-`capacityLeft = exposureCapUsdc − fundCost[fund]` (or 0). A sale whose payout would push `fundCost[fund]` over the cap returns REFUSE "Over the fund cap". Separately, the payout must fit in the vault's idle USDC, or REFUSE "Vault short of USDC".
+`capacityLeft = cap − fundCost[fund]`, or 0. The cap is `exposureCapUsdc`, or `gatedCapUsdc` while `fillBps` is below 10,000. A sale whose payout plus fee passes it returns REFUSE "Over the fund cap". The same sum must also fit in the vault's cash, or REFUSE "Vault short of USDC".
 
 ## Buyer price
 
-A buyer who takes a claim the vault holds (`Vault.buy`) pays `buyPrice`:
+A buyer who takes a claim the vault holds (`Vault.buy`) pays `buyPrice`, the higher of:
 
-```
-buyPrice = amount × NAV / 1e30 × (10,000 − (time + credit)) / 10,000
-```
+- NAV less the time and fund risk terms for the wait that is left, gates included;
+- the value the vault carries the claim at, plus Earlyout's share of that gain. A buy can therefore never lower the share price.
 
-Only the time term (for the time left) and the credit term apply. Base and vault usage are not charged to a buyer, so the vault sells a claim for more than it would pay for a fresh one with the same time left. The buyer collects full NAV at payout through `ClaimWrapper.redeem`. Buying reverts only on HALT; REFUSE conditions such as the cap do not block it. The Buy screen is not live yet (see [11-roadmap.md](11-roadmap.md)).
+Base, usage and price age are not charged. Price age would be a discount paid by liquidity providers. Buying reverts only on HALT, so a paused fund's claims can still be bought. The buyer redeems through `ClaimWrapper.redeem` from the payout date, and if the fund pays part, receives a new claim on the rest.
 
 ## Where the web app computes prices itself
 
-`indicativeBid` in `web/src/lib/pricing.ts` re-implements the formula in the browser to fill the funds table (bid per unit for every fund) without one RPC call per row. It takes the base and usage terms from the vault state (`marketFrom`) and uses floating-point `Math.sqrt`, so it can differ from the contract by a basis point. It is display only.
-
-`web/src/lib/source/mock.ts` uses the same integer formula as the contract so mock mode behaves like the chain. Its verdict list is shorter than the contract's (it has no "Claim is already due", "Spread too wide" or "Fund not listed" checks).
+`spreadTerms` in `web/src/lib/pricing.ts` follows the contract's formula in floating point. It fills the funds table and the site's examples, and prices mock mode. It can differ from the contract by a basis point. A real sale always uses the contract's quote.
 
 Derived figures in `web/src/lib/metrics.ts` (redesign branch, unit tested):
 
@@ -125,6 +126,6 @@ Derived figures in `web/src/lib/metrics.ts` (redesign branch, unit tested):
 | `annualisedBps(spreadBps, secondsToPayout)` | Spread × (one year ÷ time to payout); `null` under 7 days |
 | `expectedReturn(cost, valueAtPayout, secondsToPayout)` | Profit in USDC, bps and annualised, for LPs and buyers |
 
-## Where the LP earns
+## Where liquidity providers earn
 
-The vault pays `payout` and collects `value` (at the NAV current on collection day) at settlement. The difference, the spread, is LP profit. It accrues linearly inside `totalAssets()` from the sale to the payout date, so a deposit made just before a settlement gets no share of it; `settle` only books any NAV drift since purchase. See [10-security.md](10-security.md).
+The vault pays `payout` plus the sale fee, and collects NAV when the fund pays. The difference, less the performance fee, belongs to liquidity providers. It accrues in a straight line inside `totalAssets()` from the sale to the payout date. NAV drift since purchase lands at settlement. How gates, part payments and late claims change the carried value is in [03-contracts.md](03-contracts.md#gates-part-payments-and-late-claims).

@@ -1,6 +1,6 @@
 # 10. Security
 
-Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6 November 2026, recorded in `projectDocs/studio/02-security-review.md`) and no independent audit. Its one High finding (LP gain sniping) was fixed on 20 November 2026. Nothing here is ready for real money; the checklist at the end lists what is missing.
+Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6 November 2026, recorded in `projectDocs/studio/02-security-review.md`) and no independent audit. Its one High finding (LP gain sniping) was fixed on 20 November 2026. Gates, part payments, late claims and the new pricing were added in December 2026 and are not deployed yet; that review does not cover them ([below](#gates-and-late-claims-december-2026)). Nothing here is ready for real money; the checklist at the end lists what is missing.
 
 ## Assets and actors
 
@@ -14,11 +14,11 @@ Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6
 
 | Actor | Can |
 |---|---|
-| Anyone | Quote; call `settle`, `collect`, `markImpaired` (when FAILED), read routes, `/api/demo/judge` (open by default) |
+| Anyone | Quote; call `settle`, `collect`, `markImpaired` (when FAILED), `markOverdue` (when a claim is late enough), read routes, `/api/demo/judge` (open by default) |
 | Allowlisted holder | `deposit`, `depositAndSell`, receive claim transfers, `buy` |
 | LP | ERC-4626 `deposit`, `mint`, `withdraw`, `redeem` (subject to the LP lock and the idle cap) |
 | Oracle forwarder (ops wallet today) | Write any NAV and status |
-| Owner (ops wallet) | Set terms, globals, allowlists, forwarder, workflow pins, issuer failure, `clearImpaired`; mint fund tokens; transfer or renounce ownership |
+| Owner (ops wallet) | Set terms, globals, fills, the pricing contract, allowlists, forwarder, workflow pins, issuer failure, `clearImpaired`; mint fund tokens; transfer or renounce ownership |
 | Server holding `DEMO_TOKEN` or `CRON_SECRET` | Flip the stub issuer, push NAV |
 
 ## Threats and mitigations
@@ -30,9 +30,12 @@ Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6
 | Selling into a failed fund | HALT on FAILED status; `markImpaired` writes down for every LP at once | Gap between the issuer failing and the report landing |
 | LP exiting before a writedown, or entering before a recovery | LP lock states 1 and 2 (`maxDeposit`, `maxMint`, `maxWithdraw`, `maxRedeem`) | None known |
 | LP gain sniping at settlement | Claim value accrues linearly to the payout date inside `totalAssets()` (fixed High, below) | NAV drift between purchase and payout still lands at settlement |
+| Depositing just before a gated or late claim pays, to capture the markdown | Deposits pause while the vault holds a gated or late fund | A tiny sale in a gated fund is enough to keep deposits closed until it is paid |
+| A fund paying in parts, or not at all | Longer expected wait in the price, half the cap, a markdown, then stepped write-downs for late claims | Expected fills are an estimate; real recovery may be lower |
+| Wrongly marking a claim late | `markOverdue` settles the claim if it can be collected | A NAV outage of ours over 96 hours makes claims uncollectable; settling reverses the mark |
 | Bank run on the vault | Withdrawals capped at idle USDC; claims never sold to pay LPs | LPs may wait for settlements |
 | Over-concentration | Per-fund exposure cap; idle-USDC check | Caps are owner-set |
-| Reentrancy | `nonReentrant` on `sell`, `buy`, `settle`; claim moves before USDC in `sell` | ERC-4626 entry points are unguarded but make no external call mid-update |
+| Reentrancy | `nonReentrant` on `sell`, `buy`, `settle`, `markOverdue`; claim moves before USDC in `sell`; the performance fee is paid before the claim leaves in `buy` | ERC-4626 entry points are unguarded but make no external call mid-update |
 | Share inflation (donation) attack | Decimals offset 6 | Deployer's seed shares are withdrawable |
 | Settling on a bad NAV | IssuerStub reverts on FAILED, zero or stale NAV before consuming the redemption | `collect` is permissionless: the first caller after the payout date fixes the NAV used |
 | Ineligible holders | Allowlists on FundToken and ClaimToken for every non-mint, non-burn transfer; ClaimWrapper requires the caller to be on the claim allowlist | `redeem` skips the allowlist on purpose so a removed holder can still exit |
@@ -68,14 +71,35 @@ Fix (20 November 2026, review option 1): each position carries a value that rise
 - `ClaimWrapper.redeem` does not check the allowlist (deliberate; a compliance freeze belongs at the issuer or fund-token level).
 - `collect` is permissionless, so the first caller after the payout date picks the stored NAV used.
 - `ClaimWrapper.setVault` never revokes the old vault's approval.
-- Rounding: `redeem`, `quote` and `costShare` round down; `buyPrice` rounds down in the buyer's favour, so a dust-sized `buy` can cost 0. None is profitable after gas.
+- Rounding: `redeem`, `quote` and `costShare` round down. `buyPrice` used to round down in the buyer's favour; it now rounds up, plus two units.
 - No check that fund tokens have 18 decimals; the `amount × nav / 1e30` maths assumes it.
 - The deploy seed shares belong to the deployer and can be withdrawn (the live deployment used a seed of 0).
 - Two writers posting an equal `updatedAt` can overwrite each other's status.
-- FundRegistry does not validate `window` against `settlementDelay`.
+- FundRegistry does not validate `window` against `settlementDelay` (it does check `rollPeriod` against `window`).
 - `markImpaired` is idempotent and re-emits `FundImpaired`.
 - In `depositAndSell`, `ClaimMinted.owner` is the wrapper, not the seller.
 - Slither: no actionable High or Medium.
+
+## Gates and late claims (December 2026)
+
+Written and tested, not deployed. A separate AI review agent read the contracts looking for ways to take money from liquidity providers. It is not an independent audit, and it did not cover the deploy scripts. It found five problems. Each is fixed and has a test in `contracts/test/VaultGates.t.sol`:
+
+| Severity | Finding | Fix |
+|---|---|---|
+| Medium | A deposit just before a gated claim settled bought its markdown cheaply | Deposits pause while the vault holds a gated fund |
+| Medium | A buyer called back during `buy` could trade on a share price that still counted Earlyout's fee | The fee is paid before the claim moves |
+| Low | After a fee cut, many dust sales could wear down the fee share of older claims | The blended share rounds to the nearest bp |
+| Low | A part rolled into a claim already marked late was carried at full value | It is marked down to the same stage on joining |
+| Low | The vault kept buying from a fund that was late to pay it | REFUSE "Fund is late to pay" |
+
+We then broke the contracts on purpose in 20 places. The tests caught every one. `VaultRandom.t.sol` also runs random sequences of actions and checks the accounting after each.
+
+Known limits:
+
+- The owner sets expected fills and can replace the pricing contract, so the owner controls the price and the markdowns. This belongs behind the mainnet timelock.
+- The rates, caps and grace periods are judgement calls, not calibrated on fund data.
+- Avoid listing a fund with `window = 0` or a `rollPeriod` shorter than its delay.
+- NAV drift since purchase still lands at settlement.
 
 ## Trust assumptions today
 
@@ -106,6 +130,7 @@ From the review, the README and the code:
 - [ ] Move NAV delivery from the ops wallet to a decentralised oracle forwarder. If that forwarder is shared, set `expectedWorkflowOwner` and `expectedWorkflowId` first. Retire the server pusher.
 - [ ] Move ownership to a multisig behind a timelock; switch to `Ownable2Step` and disable renounce.
 - [ ] Snapshot `recoveryBps` at impairment time.
+- [ ] Calibrate volatility, credit, recovery and gate settings against real fund history.
 - [ ] Seed the vault with shares sent to a dead address.
 - [ ] Automate settlement with a keeper, and add alerting for stale NAV, failed issuers and overdue claims.
 - [ ] Decide the allowlist policy for `redeem` and for removed holders.

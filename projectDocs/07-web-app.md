@@ -1,5 +1,7 @@
 # 07. Web app
 
+> The web app in this repository reads contracts that are not deployed yet, so chain mode needs the [rollout](09-deployment-and-operations.md#rolling-out-gates-and-the-new-pricing) first. Mock mode works now. The live site runs the previous version.
+
 `web/` is a Next.js 16.4.5 app (App Router, React 19.3, Tailwind CSS v4, wagmi 3 and viem 2, TanStack Query 5, `motion`, `lucide-react`). It holds three things:
 
 - the marketing site, route group `src/app/(site)`;
@@ -17,7 +19,7 @@ Two states exist today. `main` is what https://earlyout.vercel.app serves. Branc
 | `main` (live) | `redesign` | Content |
 |---|---|---|
 | `/` | `/` | Landing page. Redesign: hero with a live per-unit ACRED quote sheet and three audience doors |
-| `/how-it-works` | `/holders` | How a sale works, the four terms, safety rules, FAQ |
+| `/how-it-works` | `/holders` | How a sale works, the price terms, safety rules, FAQ |
 | (none) | `/liquidity` | LP page; currently a header only |
 | `/distributors` | `/platforms` | Offer for distributors and issuers |
 | `/developers` | `/docs` | Contracts, quote call, HTTP API, report encoding, how to run |
@@ -31,7 +33,7 @@ On `redesign`, `next.config.ts` redirects `/how-it-works`, `/distributors`, `/de
 
 | Route | Title | What it does | Hooks |
 |---|---|---|---|
-| `/sell` | Sell | Fund table with indicative bids, amount input, live quote card (verdict, four terms, payout, minimum received, payout date, capacity), sell button, receipt. "Try as judge" (redesign: "Get test tokens") sets up a visitor wallet | `useFunds`, `useVault`, `useAccountState`, `useQuote`, `useSell`, `useTryAsJudge`, `useWallet` |
+| `/sell` | Sell | Fund table with indicative bids, amount input, live quote card (verdict, price terms, payout, minimum received, payout date, capacity), sell button, receipt. "Try as judge" (redesign: "Get test tokens") sets up a visitor wallet | `useFunds`, `useVault`, `useAccountState`, `useQuote`, `useSell`, `useTryAsJudge`, `useWallet` |
 | `/book` | Book | Open claims read from Arc, filter by fund, links to each Arc transaction | `useBook` |
 | `/vault` | Vault | Share price, total assets, idle and deployed USDC, deposit and withdraw, per-fund exposure, positions (from the Book) | `useVault`, `useFunds`, `useBook`, `useAccountState`, `useDeposit`, `useWithdraw` |
 | `/status` | Oracle and risk | Per-fund health (NAV age against `maxAge`, exposure against cap, issuer status, impairment), Mark impaired, and Demo controls (demo key field, simulate issuer failure or restore, push NAV) | `useFunds`, `useIssuerFailed`, `useMarkImpaired`, `useSetIssuerFailed`, `usePushNav` |
@@ -75,7 +77,7 @@ interface Source {
 }
 ```
 
-Key types: `Fund` (address, symbol, name, `nav` 18dp, `navUpdatedAt`, `status` 0 or 1, `impaired`, `settlementDelay`, `window`, `maxAge`, `capUsdc`, `deployedUsdc`, `volBps`, `creditBps`), `Quote` (the contract's quote plus `settleAt` and `value` at NAV, 6dp), `VaultState` (`totalAssets`, `idle`, `deployed`, `sharePrice`, `totalSupply`, `shareDecimals`, `baseBps`, `utilSlopeBps`), `Account` (`usdc`, `fundBalances`, `shares`, `sharesValue`, `maxWithdraw`, `maxDeposit`), `Receipt` (`hash`, optional `claimId` and `payout`).
+Key types: `Fund` (address, symbol, name, `nav` 18dp, `navUpdatedAt`, `status` 0 or 1, `impaired`, `settlementDelay`, `window`, `maxAge`, `capUsdc`, `deployedUsdc`, `volBps`, `creditBps`, `staleBpsPerDay`, `rollPeriod`, `fillBps`, `lateClaims`; `capUsdc` is the cap in force, so the lower one during a gate), `Quote` (the contract's quote plus `settleAt` and `value` at NAV, 6dp), `VaultState` (`totalAssets`, `idle`, `deployed`, `sharePrice`, `totalSupply`, `shareDecimals`, `baseBps`, `utilSlopeBps`, `moneyBps`), `Account` (`usdc`, `fundBalances`, `shares`, `sharesValue`, `maxWithdraw`, `maxDeposit`), `Receipt` (`hash`, optional `claimId`, `payout` and, after a part payment, `rolled` units).
 
 ### Mock and chain mode
 
@@ -83,11 +85,13 @@ Key types: `Fund` (address, symbol, name, `nav` 18dp, `navUpdatedAt`, `status` 0
 |---|---|---|
 | Set by | `NEXT_PUBLIC_MODE` unset or anything but `mock` | `NEXT_PUBLIC_MODE=mock` |
 | Funds | All listed funds from FundRegistry | ACRED and ACREDd with fake addresses, NAV 1113.7732 |
-| Quotes | `Vault.quoteFund` through `/api/quote` | Same integer formula in memory, shorter verdict list |
+| Quotes | `Vault.quoteFund` through `/api/quote` | Same formula in memory (`lib/pricing.ts`), shorter verdict list |
 | Wallet | Injected wallet via wagmi, on Arc testnet | Fixed fake account, always connected, 250 USDC and 2 units of each fund |
 | Writes | Real transactions | In-memory state change after a short delay, fake hash |
 | Book | Arc logs via `/api/book` | `mockBook()` sample |
 | Demo switches | Need `DEMO_TOKEN` | Work without a key |
+
+Add `?gated` to any mock-mode URL to see every fund paying a third per round. It does nothing in chain mode.
 
 Mock mode is opt-in only and never a fallback: if chain mode is missing addresses, the app shows `ConfigNotice` rather than switching. Mock state is per server or browser process and resets on reload.
 
@@ -134,7 +138,7 @@ All are `server-only`.
 | `server/limit.ts` | In-memory rate limit per route and client IP, per server instance |
 | `server/nav.ts` | NAV pusher (see [05-oracle.md](05-oracle.md)) |
 | `server/logs.ts` | Shared Arc log helpers: `MAX_RANGE` (blocks per `getLogs` call) and `deployBlock` (from `ARC_DEPLOY_BLOCK`) |
-| `server/book.ts` | The Book: scans the Vault's `ClaimSold` logs from `ARC_DEPLOY_BLOCK`, keeps sales whose claim the Vault still holds (`vault.positions(id).amount > 0`) and whose payout date has not passed, builds rows with `toBookClaims` (`lib/book.ts`, tested in `test/book.test.ts`); cached 5 s |
+| `server/book.ts` | The Book: scans the Vault's `ClaimSold`, `SaleFeePaid`, `ClaimRolled` and `ClaimBought` logs from `ARC_DEPLOY_BLOCK` and replays them (`replayBook` in `lib/book.ts`), so bought units leave and what the pool paid includes the sale fee. Keeps claims the Vault still holds (`vault.positions(id).amount > 0`), marked `open`, or `due` once the payout date has passed. A rolled part has no seller or discount, so both are null. Tested in `test/book.test.ts`; cached 5 s |
 | `server/sales.ts` | Sales history from Arc logs |
 | `server/holdings.ts` | Holdings from Arc logs |
 

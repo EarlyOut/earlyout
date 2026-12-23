@@ -42,6 +42,8 @@ Arc reviewers: every item Arc asks for is mapped in [Arc submission checklist](#
 
 Spread = base + vault usage + volatility × √(time to payout) + issuer credit + Earlyout fee. Every term is on screen before the seller signs.
 
+**Next version, in this repository but not deployed yet.** It handles a fund that limits redemptions: part payments roll to the next payout date, prices reflect the longer wait, and late claims are marked down in steps. Fund risk and the cost of money grow with the wait, and an old NAV costs more. The formula above and the live site are the current version; the new one is in [`projectDocs/04-pricing.md`](projectDocs/04-pricing.md).
+
 **How Earlyout earns.** Two fees, both on chain and both paid to the Earlyout treasury:
 
 - **Sale fee, 0.5% of the claim's value.** A fifth spread term the seller pays, sent to the treasury in the same transaction as the sale (`SaleFeePaid`). Liquidity providers earn exactly what they would without it.
@@ -270,7 +272,7 @@ cd web && cp .env.example .env.local   # fill in addresses, or NEXT_PUBLIC_MODE=
 pnpm install && pnpm dev
 ```
 
-Contracts: install the dependencies first (`cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git`, as CI does), then `forge test`. Note `Vault.sell(claimId, amount, minPayout, receiver)` takes a fourth argument, and `ClaimSold` emits `receiver`. Deploy: `forge script script/Deploy.s.sol --rpc-url arc_testnet --broadcast` with `NEW_OWNER` set.
+Contracts: install the dependencies first (`cd contracts && forge install foundry-rs/forge-std OpenZeppelin/openzeppelin-contracts@v5.7.0 --no-git`, as CI does), then `forge test`. Note `Vault.sell(claimId, amount, minPayout, receiver)` takes a fourth argument, and `ClaimSold` emits `receiver`. The web app on `main` expects the next version of the contracts, so use mock mode until they are deployed. Deploy: `forge script script/Deploy.s.sol --rpc-url arc_testnet --broadcast` with `NEW_OWNER` set.
 
 Try it as a judge: open the [Sell](https://earlyout.vercel.app/sell) screen, connect a wallet on Arc testnet, press **Try as judge** to receive demo fund tokens and gas, sell 0.001 ACRED, then open the [Book](https://earlyout.vercel.app/book).
 

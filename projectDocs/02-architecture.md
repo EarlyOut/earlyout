@@ -12,6 +12,7 @@
 | IssuerStub | Arc testnet | `contracts/src/IssuerStub.sol` | Stand-in issuer: queues redemptions, pays NAV in USDC after the payout date, can be set to failed |
 | ClaimToken | Arc testnet | `contracts/src/ClaimToken.sol` | ERC-1155 claims, one id per (fund, payout date), allowlisted transfers |
 | ClaimWrapper | Arc testnet | `contracts/src/ClaimWrapper.sol` | Turns fund tokens into a claim; `depositAndSell` in one call; collects from the issuer and redeems claims pro rata |
+| ClaimPricer | Not deployed yet | `contracts/src/ClaimPricer.sol` | Works out prices, buyer value and gate markdowns for the Vault |
 | Vault | Arc testnet | `contracts/src/Vault.sol` | ERC-4626 over USDC: quotes, buys claims, sells them to buyers, settles, writes down impaired funds |
 | Issuer status API | Next.js server | `/api/issuer-status` | The issuer status the NAV pusher reads: `{"status":"OK"|"FAILED"}` from `IssuerStub.failed()` |
 | Read API | Next.js server | `/api/state`, `/api/quote`, `/api/account`, `/api/receipt` | Serves all chain reads to the browser so it never calls Arc's public RPC |
@@ -94,7 +95,7 @@ sequenceDiagram
   S->>A: pick fund and amount
   A->>V: quoteFund(fund, amount) via /api/quote
   V->>O: getNav(fund)
-  V-->>A: verdict, reason, 4 terms, payout
+  V-->>A: verdict, reason, price terms, payout
   S->>W: depositAndSell(fund, amount, minPayout)
   W->>I: requestRedemption(fund, amount)
   I-->>W: settleAt rounded up to the window

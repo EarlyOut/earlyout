@@ -53,9 +53,28 @@ cd ../web && pnpm sync-addresses
 
 Keep the USDC seed and issuer funding at 0 (Foundry cannot simulate Arc USDC; fund them with `cast send` afterwards). The script writes `contracts/deployments/arc-testnet.json`. Then update the Vercel environment (addresses, `ARC_DEPLOY_BLOCK`) and `FUND_FEEDS`.
 
+### Rolling out gates and the new pricing
+
+`script/DeployGates.s.sol` deploys a new FundRegistry, IssuerStub, ClaimToken, ClaimWrapper, ClaimPricer and Vault. It keeps NavOracle, the fund tokens and the USYC sleeve, and carries over every listed fund with converted terms ([04-pricing.md](04-pricing.md#parameters-per-fund)). **Not run yet.**
+
+The web app in this repository reads the new contract shapes, and the live site reads the old ones. Release both together.
+
+1. On the old vault, settle every claim that is due, then withdraw the liquidity. The script stops if the sleeve still holds anything.
+2. Dry run, from `contracts/`. It sends nothing and writes no deployment file:
+   ```bash
+   forge script script/DeployGates.s.sol --rpc-url arc_testnet --sender 0xbc832e4FC6a9CBd9c35884Bc744e6499cBFf537B
+   ```
+3. Run it again with `--broadcast` and the owner's key. Optional settings: `PROTOCOL_BPS` (50), `PERFORMANCE_BPS` (1000), `TREASURY` (the signer), `EXPOSURE_CAP_USDC` (20).
+4. Check `deployments/arc-testnet.next.json`. Its `block` must not be later than the first new transaction. Then move it over `arc-testnet.json`.
+5. Fund the new IssuerStub and seed the new vault. The script moves no USDC, because forge cannot simulate Arc's USDC. USDC left in the old IssuerStub stays there to pay old claims, since the stub has no withdraw function.
+6. Run `pnpm sync-addresses` in `web/`, update the six `NEXT_PUBLIC_*` addresses and `ARC_DEPLOY_BLOCK` in Vercel, and deploy the web app.
+7. Check a quote, a small ACREDd sale and its settlement 15 to 20 minutes later. Then update the addresses in these docs and the README.
+
+Going back means restoring the old Vercel addresses and the previous web deployment, and calling `sleeve.setVault(<old vault>)` as owner. The old contracts are not changed, apart from the sleeve. The app then shows only the contracts it points at, so sales made on the other set drop out of the Book and My sales. They can still be settled by address.
+
 ### Redeploying only the Vault (fees)
 
-`script/DeployVault.s.sol` deploys a new Vault against the addresses in `deployments/arc-testnet.json`, sets the fees (`PROTOCOL_BPS`, default 50; `PERFORMANCE_BPS`, default 1000; `TREASURY`, default the signer), points the wrapper and the USYC sleeve at it, and allowlists it on ClaimToken. It refuses to run unless the signer owns the wrapper, ClaimToken and the sleeve, and the sleeve holds nothing (run `pullFromSleeve` on the old vault first). The old vault stays deployed; its claims can still be settled.
+`script/DeployVault.s.sol` deploys a new Vault against the addresses in `deployments/arc-testnet.json`, which must include `ClaimPricer` (so only after the rollout above), sets the fees (`PROTOCOL_BPS`, default 50; `PERFORMANCE_BPS`, default 1000; `TREASURY`, default the signer), points the wrapper and the USYC sleeve at it, and allowlists it on ClaimToken. It refuses to run unless the signer owns the wrapper, ClaimToken and the sleeve, and the sleeve holds nothing (run `pullFromSleeve` on the old vault first). The old vault stays deployed; its claims can still be settled.
 
 Arc's USDC uses a precompile that forge cannot emulate, so run it with `VAULT_SEED_USDC=0` and seed the new vault from the app or with `cast` afterwards. Then record the new `Vault` (and the old one as `VaultV2`) in `deployments/arc-testnet.json`, update `NEXT_PUBLIC_VAULT` and `ARC_DEPLOY_BLOCK` in Vercel, and redeploy the web app.
 
@@ -71,6 +90,8 @@ Nothing in this repository settles claims automatically. After a claim's payout 
 cast send 0x76220DFf1528834388A72cF6293C5791E562803b "settle(uint256)" <claimId> \
   --rpc-url https://rpc.testnet.arc.io --private-key $OPS_PRIVATE_KEY
 ```
+
+A fund that is paying in parts turns one claim into another on the next payout date, so each round needs its own `settle`. The new claim id is in the Vault's `ClaimRolled` event.
 
 Claims the previous vault (`0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0`) bought before 15 December 2026 are settled on that address the same way.
 
@@ -129,6 +150,24 @@ All write commands below are testnet transactions from the ops wallet. Get the o
 2. Push a NAV report with status OK (Refresh NAV). Quotes for unimpaired funds return to BUY.
 3. For each impaired fund, `pnpm impair clear <fund> [fund…]` (owner only; reverts while the oracle still reports FAILED). Until this runs, deposits stay paused (lock 1) and quotes for those funds read HALT "Fund is impaired".
 
+### A fund limits redemptions
+
+Applies once the new contracts are deployed. The two fills are separate: FundRegistry holds what we expect, IssuerStub what the stand-in issuer pays.
+
+1. As soon as the fund announces it, call `FundRegistry.setFill(fund, bps)`, for example 3333 for a third per round. Quotes widen, the cap halves, the vault's claims are marked down and deposits pause while the vault holds that fund.
+2. If nobody announces it, the first part payment does the same through `reportFill`.
+3. If the fund stops paying altogether, set 0. Quotes return REFUSE "Fund has paused payouts".
+4. When it pays in full again, call `setFill(fund, 10000)`. Nothing lifts a gate automatically.
+
+To rehearse it on testnet, call `IssuerStub.setFill(fund, 3333)` and settle an ACREDd claim.
+
+### A payout is late
+
+1. Try `Vault.settle(claimId)`. If it reverts, check the causes under [Settlement reverts](#settlement-reverts) first. A stale NAV or an empty IssuerStub is our problem, not the fund's.
+2. More than 3 days after the payout date, anyone can call `Vault.markOverdue(claimId)`. The claim drops to cost, deposits pause and the vault stops buying from that fund. Calling it again more than 30 days later drops the claim to recovery value.
+3. If the money arrives, `settle` brings it in and clears the late mark.
+4. If it is not expected to arrive, the owner can call `writeOff(claimId)` at recovery value to reopen deposits.
+
 ### NAV is stale (HALT "NAV is stale")
 
 1. Check `NavOracle.getNav(fund)`: `updatedAt` older than 96 hours, or NAV zero.
@@ -147,13 +186,15 @@ All write commands below are testnet transactions from the ops wallet. Get the o
 - `NotDue`: wait for `settleAt`.
 - `IssuerFailed` or `OracleReportsFailure`: the issuer is failed; recover first.
 - `NoNav` or `NavStale`: push a fresh NAV, then retry. Nothing was consumed.
+- `PayoutsPaused`: the stand-in issuer's fill for this fund is 0.
+- `OnlyReporter`: the registry's reporter is not the ClaimWrapper. The owner sets it with `FundRegistry.setReporter`, then retry.
 - A USDC transfer failure from IssuerStub: top up the stub with USDC.
 
 ### Book is missing a sale
 
 The Book reads Arc directly, so there is nothing to re-index. `/api/book` is cached for 5 seconds.
 
-1. A sale drops off once its payout date passes or the Vault no longer holds the claim (`vault.positions(id).amount` is 0, for example after `settle`). That is expected.
+1. A sale drops off once the Vault no longer holds the claim (`vault.positions(id).amount` is 0, for example after `settle` or a buy). Past its payout date it stays, marked as not paid yet. That is expected.
 2. Check that the sale's `ClaimSold` log is from the configured Vault and at or after `ARC_DEPLOY_BLOCK`. A wrong `ARC_DEPLOY_BLOCK` hides earlier sales.
 
 ### Ops wallet running low
