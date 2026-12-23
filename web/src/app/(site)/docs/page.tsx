@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMeta({ path: "/docs", ...C.meta });
 const proofs: [string, string, string][] = [
   ["Arc Studio project", "Contracts, security review and the deploy transactions.", STUDIO],
   ["Vault on Arc", "The deployed Vault, owned by the ops wallet.", `${ARC_EXPLORER}/address/${contracts[0][1]}`],
-  ["A real sale", "Fund tokens in, claim to the vault, USDC to the seller, one transaction.", `${ARC_EXPLORER}/tx/0x2c6e4e9b9d0254217ddd8ef87013846f9553f489744b78fd1a5cb19892725a28`],
+  ["A real sale", "Fund tokens in, claim to the vault, USDC to the seller, one transaction. Made on the previous vault.", `${ARC_EXPLORER}/tx/0x2c6e4e9b9d0254217ddd8ef87013846f9553f489744b78fd1a5cb19892725a28`],
   ["Source code", "Contracts, tests and this site, MIT licence.", REPO],
 ];
 

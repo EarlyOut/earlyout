@@ -169,13 +169,14 @@ export function Code({ children }: { children: string }) {
 }
 
 export const contracts: [string, string, string][] = [
-  ["Vault", "0x76220DFf1528834388A72cF6293C5791E562803b", "ERC-4626 vault over USDC: quote, sell, buy, settle, markImpaired, fees"],
-  ["ClaimWrapper", "0xfc7E6ECF94e88E050c73733aC3cf03f831115952", "deposit, depositAndSell, collect, redeem"],
+  ["Vault", "0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA", "ERC-4626 vault over USDC: quote, sell, buy, settle, markImpaired, fees"],
+  ["ClaimWrapper", "0x43337BcBeeb178809Af1c019527e9aE7c6A9e866", "deposit, depositAndSell, collect, redeem"],
+  ["ClaimPricer", "0xC3f02B115FB2d823E1a36e12b25f1ff1d639F871", "Works out prices, buyer value and markdowns for late funds"],
   ["UsycSleeve", "0x1457a5baaB6103E75FAA09fe7f4fA788F86c0277", "Holds the vault's idle USDC as USYC, Circle's tokenized Treasury fund"],
-  ["ClaimToken", "0x39006ed8b5a1f7c7cd7c6C33f522fF8C8e61B090", "ERC-1155 claims, one id per fund and payout date"],
+  ["ClaimToken", "0x5bF07d43470Bf133691431cd66448a82B870b039", "ERC-1155 claims, one id per fund and payout date"],
   ["NavOracle", "0xCd55924a73771d508887905473d93B981ac4A08b", "NAV, time and issuer status, written by the ops wallet"],
-  ["FundRegistry", "0x634697188F17eC1064f6e9A0aE000a504983dCe4", "Listed funds and pricing terms"],
-  ["IssuerStub", "0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe", "Stand-in issuer redemption desk"],
+  ["FundRegistry", "0x0839ad31271689Ed276A3Ce937BF09B88860332b", "Listed funds and pricing terms"],
+  ["IssuerStub", "0x95678d06A78cd4A19e4C7e8A47924be4cEa497f3", "Stand-in issuer redemption desk"],
   ["ACRED (stand-in)", "0xCd5DE841b0f781A866cA6E978A19d6d5431683E2", "Fund token, 90-day payout"],
   ["ACREDd (demo)", "0x8d9FF934E08DA9f8AEbF2280dAD218e8d176d06F", "Fund token, 15-minute payout"],
 ];
