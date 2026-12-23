@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     const fresh = new URL(req.url).searchParams.has("fresh");
     if (fresh) invalidateState();
     const state = await readState();
-    const cacheControl = fresh ? "no-store" : "public, s-maxage=10, stale-while-revalidate=50";
+    const cacheControl = fresh ? "no-store" : "public, s-maxage=10, stale-while-revalidate=10";
     return new NextResponse(toWire(state), { headers: { "content-type": "application/json", "cache-control": cacheControl } });
   } catch (e) {
     const message = publicError(e, "Read failed");

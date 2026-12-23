@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHistory, createQueue } from "../src/server/history.ts";
+import { createHistory, createQueue, deployBlock } from "../src/server/history.ts";
 
 /// A fake chain: one log per block, numbered by block.
 function chain(opts: { start?: bigint; step?: bigint; settle?: bigint; inFlight?: number } = {}) {
@@ -89,4 +89,9 @@ test("the queue leaves the gap between tasks", async () => {
   const at: number[] = [];
   await Promise.all([1, 2, 3].map(() => run(async () => void at.push(Date.now()))));
   assert.ok(at[2] - at[0] >= 38, `took ${at[2] - at[0]} ms`);
+});
+
+test("the deploy block must be given as a number", () => {
+  assert.equal(deployBlock(" 71057910 "), 71057910n);
+  for (const bad of [undefined, "", "latest", "-1"]) assert.throws(() => deployBlock(bad), /ARC_DEPLOY_BLOCK/);
 });

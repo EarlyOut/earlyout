@@ -1,6 +1,6 @@
 import "server-only";
 import type { Address, Hex } from "viem";
-import { createPublicClient, erc20Abi as viemErc20, http } from "viem";
+import { createPublicClient, erc20Abi as viemErc20, http, parseAbi } from "viem";
 import { arcTestnet, USDC_ADDRESS } from "@/lib/chain";
 import { addresses } from "@/lib/addresses";
 import { claimTokenAbi, erc20Abi, issuerAbi, oracleAbi, registryAbi, vaultAbi, wrapperAbi } from "@/lib/abi";
@@ -16,7 +16,8 @@ const client = createPublicClient({ chain: arcTestnet, transport: http(serverEnv
 const VERDICTS: Verdict[] = ["BUY", "REFUSE", "HALT"];
 const TTL_MS = 10_000;
 
-type State = { funds: Fund[]; vault: VaultState };
+/// `readAt` is when Arc answered, in Unix seconds, so an older snapshot can be told from a new one.
+type State = { funds: Fund[]; vault: VaultState; readAt: number };
 let cached: { at: number; value: Promise<State> } | null = null;
 let lastGood: { at: number; value: State } | null = null;
 const STALE_OK_MS = 5 * 60_000;
@@ -75,7 +76,7 @@ async function read(): Promise<State> {
       return { totalAssets, idle, deployed, sharePrice, totalSupply, shareDecimals: decimals, baseBps, utilSlopeBps, moneyBps, protocolBps, performanceBps };
     })(),
   ]);
-  return { funds, vault };
+  return { funds, vault, readAt: Math.floor(Date.now() / 1000) };
 }
 
 /// Fresh state, or the last good snapshot (up to five minutes old) if Arc's
@@ -276,15 +277,23 @@ export async function readClaimPosition(claimId: bigint, amount?: bigint): Promi
   };
 }
 
+const canCollectAbi = parseAbi(["function canCollect(uint256 claimId) view returns (bool)"]);
+
+/// `canCollect`: the claim's money is in, or can be collected from the issuer now.
+export type HeldClaim = Holding & { canCollect: boolean };
+
 /// Claims a wallet holds: every claim id the book knows, checked on chain in one multicall.
-export async function readHoldings(address: Address, known: { claimId: string; fund: Address; symbol: string; settleAt: number; nav: string }[]): Promise<Holding[]> {
+export async function readHoldings(address: Address, known: { claimId: string; fund: Address; symbol: string; settleAt: number; nav: string }[]): Promise<HeldClaim[]> {
   if (known.length === 0) return [];
   const claims = addresses.claims;
   const balances = await Promise.all(
     known.map((k) => client.readContract({ address: claims, abi: claimTokenAbi, functionName: "balanceOf", args: [address, BigInt(k.claimId)] })),
   );
   const held = known.map((k, i) => ({ k, amount: balances[i] })).filter((x) => x.amount > 0n);
-  const collected = await Promise.all(held.map((x) => client.readContract({ address: addresses.wrapper, abi: wrapperAbi, functionName: "isCollected", args: [BigInt(x.k.claimId)] })));
+  const [collected, canCollect] = await Promise.all([
+    Promise.all(held.map((x) => client.readContract({ address: addresses.wrapper, abi: wrapperAbi, functionName: "isCollected", args: [BigInt(x.k.claimId)] }))),
+    Promise.all(held.map((x) => client.readContract({ address: addresses.wrapper, abi: canCollectAbi, functionName: "canCollect", args: [BigInt(x.k.claimId)] }))),
+  ]);
   return held.map((x, i) => ({
     claimId: BigInt(x.k.claimId),
     fund: x.k.fund,
@@ -293,6 +302,7 @@ export async function readHoldings(address: Address, known: { claimId: string; f
     amount: x.amount,
     nav: BigInt(x.k.nav),
     collected: collected[i],
+    canCollect: canCollect[i],
     value: (x.amount * BigInt(x.k.nav)) / 10n ** 30n,
   }));
 }

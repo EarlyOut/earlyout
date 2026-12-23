@@ -53,6 +53,13 @@ export function createHistory<T>({ start, step, settle, inFlight, readFinished, 
   return (head: bigint): Promise<T[]> => (running ??= read(head).finally(() => (running = null)));
 }
 
+/// ARC_DEPLOY_BLOCK as a number. Without it a scan would start at block 0 and read tens
+/// of millions of blocks, so a missing or bad value is an error.
+export function deployBlock(value: string | undefined): bigint {
+  if (!value || !/^\d+$/.test(value.trim())) throw new Error("ARC_DEPLOY_BLOCK is not set to a block number");
+  return BigInt(value.trim());
+}
+
 /// Runs `task` one at a time, at least `gapMs` apart, waiting longer after each
 /// failure: Arc's public RPC takes about two log reads a second and refuses bursts.
 export function createQueue({ gapMs, tries, firstWaitMs, maxWaitMs }: { gapMs: number; tries: number; firstWaitMs: number; maxWaitMs: number }) {

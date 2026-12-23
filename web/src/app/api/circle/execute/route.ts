@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAddress, isAddress } from "viem";
+import { readJson } from "@/server/body";
 import { allow } from "@/server/limit";
 import { CircleError, circleConfigured, contractExecution } from "@/server/circle";
 import { addresses } from "@/lib/addresses";
@@ -22,7 +23,7 @@ const SIGNATURE = /^[A-Za-z_][A-Za-z0-9_]*\((?:[a-z0-9\[\],]*)\)$/;
 export async function POST(req: Request) {
   if (!allow(req, 30)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   if (!circleConfigured()) return NextResponse.json({ error: "Circle wallets are not set up here" }, { status: 503 });
-  const b = (await req.json().catch(() => ({}))) as {
+  const b = ((await readJson(req)) ?? {}) as {
     userToken?: string;
     walletId?: string;
     contractAddress?: string;
@@ -30,18 +31,26 @@ export async function POST(req: Request) {
     abiParameters?: unknown[];
   };
   if (
+    typeof b.userToken !== "string" ||
+    typeof b.walletId !== "string" ||
+    typeof b.contractAddress !== "string" ||
     !b.userToken ||
     !b.walletId ||
-    !b.contractAddress ||
     !isAddress(b.contractAddress) ||
-    !b.abiFunctionSignature ||
+    typeof b.abiFunctionSignature !== "string" ||
     !SIGNATURE.test(b.abiFunctionSignature) ||
     !Array.isArray(b.abiParameters) ||
     !b.abiParameters.every((p) => typeof p === "string" || typeof p === "boolean")
   ) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }
-  if (!(await allowedContracts()).has(b.contractAddress.toLowerCase())) {
+  let allowed: Set<string>;
+  try {
+    allowed = await allowedContracts();
+  } catch {
+    return NextResponse.json({ error: "Could not read the fund list from Arc. Try again." }, { status: 502 });
+  }
+  if (!allowed.has(b.contractAddress.toLowerCase())) {
     return NextResponse.json({ error: "That contract is not part of Earlyout" }, { status: 403 });
   }
   try {

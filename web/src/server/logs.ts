@@ -4,7 +4,7 @@ import { formatLog, numberToHex, parseAbi, parseEventLogs, toEventSelector, type
 import { claimBoughtEvent, claimRolledEvent, claimSoldEvent, saleFeePaidEvent, vaultRolledEvent } from "@/lib/abi";
 import { addresses } from "@/lib/addresses";
 import { arcPublic } from "@/server/arc";
-import { createHistory, createQueue } from "@/server/history";
+import { createHistory, createQueue, deployBlock } from "@/server/history";
 
 /// Every Vault and ClaimWrapper log the app shows, shared by the Book, sales and holdings.
 const vaultEvents = parseAbi([claimSoldEvent, saleFeePaidEvent, claimBoughtEvent, vaultRolledEvent]);
@@ -31,18 +31,22 @@ const readFinished = unstable_cache(
   { revalidate: false },
 );
 
-const history = createHistory<RpcLog>({
-  start: BigInt(process.env.ARC_DEPLOY_BLOCK ?? "0"), // the deploy block
-  step: 10_000n, // the most Arc's public RPC allows in one call
-  settle: 1_000n,
-  inFlight: 8,
-  readFinished: (from, to) => readFinished(from.toString(), to.toString()),
-  readRecent: readLogs,
-});
+let history: ReturnType<typeof createHistory<RpcLog>> | null = null;
+
+/// Made on first use, so a build without the setting still works and a server without it says so.
+const logHistory = () =>
+  (history ??= createHistory<RpcLog>({
+    start: deployBlock(process.env.ARC_DEPLOY_BLOCK),
+    step: 10_000n, // the most Arc's public RPC allows in one call
+    settle: 5_000n, // about 40 minutes: a node further behind than that would leave a gap we keep forever
+    inFlight: 8,
+    readFinished: (from, to) => readFinished(from.toString(), to.toString()),
+    readRecent: readLogs,
+  }));
 
 /// Those logs since the contracts were deployed, decoded and in chain order.
 export async function contractLogs() {
-  const raw = await history(await arcPublic.getBlockNumber({ cacheTime: 0 }));
+  const raw = await logHistory()(await arcPublic.getBlockNumber({ cacheTime: 0 }));
   const from = (address: string) => raw.filter((l) => l.address.toLowerCase() === address.toLowerCase()).map((l) => formatLog(l));
   return {
     vault: parseEventLogs({ abi: vaultEvents, logs: from(addresses.vault) }),
