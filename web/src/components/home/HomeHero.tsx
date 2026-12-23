@@ -55,11 +55,25 @@ function QuoteCard() {
   const now = useNow();
   const funds = useFunds();
   const fund = funds.data?.find((f) => f.symbol === "ACRED");
-  const probe = useQuote(fund?.address, fund ? HERO_PROBE : null).data;
+  const quote = useQuote(fund?.address, fund ? HERO_PROBE : null);
+  const pool = useVault().data;
+  const probe = quote.data;
   if (!probe) {
+    const failed = funds.isError || quote.isError;
     return (
       <div className="quote">
-        <div className="wait">Reading the live price…</div>
+        <div className="wait">
+          {failed ? (
+            <span>
+              The live price did not load.{" "}
+              <button type="button" className="underline underline-offset-4" onClick={() => void (funds.isError ? funds.refetch() : quote.refetch())}>
+                Try again
+              </button>
+            </span>
+          ) : (
+            "Reading the live price…"
+          )}
+        </div>
       </div>
     );
   }
@@ -98,7 +112,7 @@ function QuoteCard() {
           <div className="quote__big quote__big--off">Not available</div>
           <p className="quote__sub">
             {q.reason ? `${q.reason}. ` : ""}
-            {blockedHint(q, "ACRED")}
+            {blockedHint(probe, "ACRED", pool)}
           </p>
         </>
       )}

@@ -29,7 +29,18 @@ test.describe("Sell", () => {
     await page.getByLabel(/Amount in/).fill("1");
     await expect(page.getByText("REFUSE", { exact: true })).toBeVisible();
     await expect(page.getByText("Over the fund cap")).toBeVisible();
+    await expect(page.getByText(/The most the pool can take right now is about 0\.\d+ ACRED, which pays you \$/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Sell", exact: true })).toBeDisabled();
+  });
+
+  test("takes a comma as the decimal mark and turns down an unclear amount", async ({ page }) => {
+    await page.goto("/sell");
+    const amount = page.getByLabel(/Amount in/);
+    await amount.fill("0,01");
+    await expect(amount).toHaveValue("0.01");
+    await amount.fill("1,000");
+    await expect(page.getByText(/We can't tell how much this is/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Sell for \$/ })).toHaveCount(0);
   });
 
   test("warns when the amount is more than held", async ({ page }) => {
@@ -110,10 +121,12 @@ test.describe("Vault", () => {
     await page.getByRole("button", { name: "Deposit USDC" }).click();
     await expect(page.getByLabel(/Deposit in USDC/)).toHaveValue("");
     await expect(worth).toContainText("$25.00");
+    await expect(page.getByText("You added $25.00 to the pool.")).toBeVisible();
     await page.getByRole("radio", { name: "Withdraw" }).click();
     await page.getByLabel(/Withdraw in USDC/).fill("5");
     await page.getByRole("button", { name: "Withdraw USDC" }).click();
     await expect(worth).toContainText("$20.00");
+    await expect(page.getByText("$5.00 is back in your wallet.")).toBeVisible();
   });
 });
 

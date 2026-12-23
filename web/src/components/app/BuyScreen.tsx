@@ -1,20 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { TestTokens } from "./TestTokens";
+import { FaucetLink, SetupButton, TestTokens, useTestSetup } from "./TestTokens";
+import { stepLabel, TxDone, TxErrorNotice, WalletReadError } from "./TxNotice";
 import { WalletWelcome } from "./WalletWelcome";
 import { EmptyState } from "../art/EmptyState";
 import { FundMark } from "../brand/FundMark";
 import { TermLine, TermSheet } from "../ui/TermSheet";
-import { Button, Notice, Spinner } from "../ui/primitives";
+import { Button, Notice, radioKeys, Spinner } from "../ui/primitives";
 import { useBook } from "@/hooks/useBook";
 import { errorMessage, useAccountState, useBuy, useClaimPosition, useClaimPositions, useHoldings, useRedeem, useWallet } from "@/hooks/useEarlyout";
 import { useNow } from "@/hooks/useNow";
-import { txUrl } from "@/lib/chain";
 import { COPY } from "@/lib/copy";
 import { fmtBps, fmtDay, fmtUnits, fmtUsdc, timeUntil } from "@/lib/format";
 import { expectedReturn } from "@/lib/metrics";
-import type { ClaimPosition, Receipt } from "@/lib/types";
+import { TESTNET } from "@/lib/site";
+import { usdcNeeded } from "@/lib/spend";
+import type { ClaimPosition, Holding, Receipt } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const C = COPY.app.buy;
@@ -22,10 +24,19 @@ const C = COPY.app.buy;
 /// climbs toward the fund price as the payout date nears.
 const MAX_COST_BPS = 50n;
 
+/// The most a buyer agrees to pay for a claim now priced at `price`.
+const maxCostOf = (price: bigint) => price + (price * MAX_COST_BPS + 9_999n) / 10_000n;
+
+/// Where a claim the wallet holds stands. Past its date it can still wait: the fund may not have paid yet.
+function payoutState(h: Holding, now: number): { ready: boolean; label: string } {
+  if (h.canCollect) return { ready: true, label: "Ready" };
+  return { ready: false, label: h.settleAt <= now ? C.notPaidYet : `Pays in ${timeUntil(h.settleAt, now)}` };
+}
+
 type OpenClaim = { id: bigint; symbol: string; settleAt: number; units: bigint };
 
 const COLS =
-  "grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] sm:grid-cols-[minmax(0,1.3fr)_repeat(5,minmax(0,1fr))] items-center gap-3";
+  "grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] sm:grid-cols-[minmax(7.25rem,1.3fr)_repeat(4,minmax(0,0.8fr))_minmax(5.75rem,1fr)] items-center gap-3";
 
 /// Buy a whole claim the vault holds, then hold it until payout day and redeem
 /// it for what the fund pays. Several sales into the same payout window share one
@@ -34,12 +45,14 @@ export function BuyScreen() {
   const book = useBook();
   const now = useNow(10_000);
   const wallet = useWallet();
-  const account = useAccountState().data;
+  const accountState = useAccountState();
+  const account = accountState.data;
   const holdings = useHoldings();
   const buy = useBuy();
   const redeem = useRedeem();
+  const setup = useTestSetup();
   const [picked, setPicked] = useState<bigint | null>(null);
-  const [last, setLast] = useState<Receipt | null>(null);
+  const [last, setLast] = useState<{ receipt: Receipt; claim: string } | null>(null);
 
   const grouped = new Map<bigint, OpenClaim>();
   for (const c of book.data?.claims ?? []) {
@@ -52,29 +65,40 @@ export function BuyScreen() {
   // The book is a few seconds behind, so ask the vault which claims it still holds.
   const prices = useClaimPositions([...grouped.keys()]);
   const open = [...grouped.values()].filter((c) => prices.get(c.id)?.held !== 0n).sort((a, b) => a.settleAt - b.settleAt);
-  const sel = open.find((c) => c.id === picked) ?? open[0];
+  // The first claim is offered until one is picked. Once its price is in it counts as
+  // picked, so the ticket never moves to another claim by itself.
+  const sel = picked === null ? open[0] : open.find((c) => c.id === picked);
+  if (picked === null && sel && prices.has(sel.id)) setPicked(sel.id);
+  if (picked !== null && !sel && last?.receipt.claimId === picked) setPicked(null);
 
   const pos = useClaimPosition(sel?.id, null);
   const p = pos.data && sel && pos.data.claimId === sel.id ? pos.data : undefined;
   const inParts = !!p && p.fillBps < 10_000;
   const ret = p ? expectedReturn(p.price, p.value, inParts ? p.expectedWait : p.settleAt - now) : null;
   // ClaimToken only moves claims to allowlisted wallets, so Vault.buy would
-  // revert after the approval. Point those wallets at test tokens instead.
+  // revert after the approval. Those get test tokens from the same button.
   const blocked = account?.claimAllowlisted === false;
-  const can = !!p && p.verdict === "BUY" && p.held > 0n && wallet.isConnected && !blocked && !buy.isPending;
+  const need = p ? usdcNeeded(maxCostOf(p.price), wallet.paysGas) : undefined;
+  const short = need !== undefined && account !== undefined && account.usdc < need;
+  // Until the balance is known, nothing here can be checked, so nothing can be bought.
+  const can = !!p && p.verdict === "BUY" && p.held > 0n && wallet.isConnected && account !== undefined && !blocked && !short && !buy.isPending;
+  const buyLabel = !wallet.isConnected
+    ? "Connect a wallet to buy"
+    : blocked
+      ? "This wallet can't buy yet"
+      : buy.isPending
+        ? (stepLabel(buy.step) ?? "Checking the price")
+        : accountState.isPending
+          ? "Checking your wallet"
+          : p?.verdict === "BUY"
+            ? `Buy for ${fmtUsdc(p.price, p.price < 10_000n)}`
+            : "Buy";
 
   function onBuy() {
     if (!p) return;
-    const maxCost = p.price + (p.price * MAX_COST_BPS + 9_999n) / 10_000n;
-    buy.mutate(
-      { claimId: p.claimId, amount: p.held, maxCost },
-      {
-        onSuccess: (r) => {
-          setLast(r);
-          setPicked(null);
-        },
-      },
-    );
+    const claim = `${fmtUnits(p.held)} ${p.symbol}`;
+    setLast(null);
+    buy.mutate({ claimId: p.claimId, amount: p.held, maxCost: maxCostOf(p.price) }, { onSuccess: (receipt) => setLast({ receipt, claim }) });
   }
 
   return (
@@ -102,57 +126,62 @@ export function BuyScreen() {
                   <span className="hidden text-right sm:block">Return</span>
                   <span className="text-right">Pays</span>
                 </div>
-                <div role="radiogroup" aria-label="Claims for sale">
-                  {open.map((c) => (
-                    <ClaimRow key={c.id.toString()} c={c} active={c.id === sel?.id} now={now} onPick={() => setPicked(c.id)} />
+                <div role="radiogroup" aria-label="Claims for sale" onKeyDown={radioKeys}>
+                  {open.map((c, i) => (
+                    <ClaimRow key={c.id.toString()} c={c} active={c.id === sel?.id} focusable={sel ? c.id === sel.id : i === 0} now={now} onPick={() => setPicked(c.id)} />
                   ))}
                 </div>
               </>
             )}
           </section>
 
-          {sel && (
-            <div className="grid gap-4 lg:sticky lg:top-[100px]">
-              <WalletWelcome screen="buy" />
-              <div role="region" aria-label={C.ticket}>
-                <TermSheet raised header={`${C.ticket} · ${sel.symbol}`} stamp={p ? { verdict: p.verdict, reason: p.reason || undefined } : undefined}>
-                  <TermLine label="Units" value={p ? fmtUnits(p.held) : "…"} hint="The whole claim" />
-                  <TermLine label={C.worth} value={p ? fmtUsdc(p.value, true) : "…"} />
-                  <TermLine label={C.price} value={p ? fmtUsdc(p.price, true) : "…"} tone="strong" />
-                  <TermLine
-                    label={C.gain}
-                    value={ret ? `${fmtUsdc(ret.profit, true)} · ${fmtBps(ret.bps)}` : "…"}
-                    hint={ret?.annualisedBps != null ? `${fmtBps(ret.annualisedBps)} a year` : undefined}
-                  />
-                  <TermLine label={C.pays} value={fmtDay(sel.settleAt)} hint={`in ${timeUntil(sel.settleAt, now)}`} />
-                  {p && inParts && <p className="mt-2 border-l-2 border-refuse pl-3 text-[13px] leading-relaxed text-ink-2">{p.fillBps === 0 ? C.pausedFund : C.partsFund}</p>}
-                  {p && p.verdict !== "BUY" && p.reason && <p className="pt-2 text-[13px] text-ink-2">{p.reason}</p>}
-                  <div className="mt-4">
-                    <Button size="lg" className="w-full" onClick={onBuy} disabled={!can} loading={buy.isPending}>
-                      {!wallet.isConnected
-                        ? "Connect a wallet to buy"
-                        : blocked
-                          ? "Get test tokens first"
-                          : p?.verdict === "BUY"
-                            ? `Buy for ${fmtUsdc(p.price, p.price < 10_000n)}`
-                            : "Buy"}
-                    </Button>
-                  </div>
-                </TermSheet>
-              </div>
-              <TestTokens need="buy" />
-              {buy.isError && <Notice tone="error">{errorMessage(buy.error)}</Notice>}
-              {last && !buy.isPending && (
-                <Notice tone="success">
-                  {C.bought}{" "}
-                  <a className="underline underline-offset-4" href={txUrl(last.hash)} target="_blank" rel="noreferrer">
-                    View transaction
-                  </a>
-                </Notice>
-              )}
-              <p className="t-caption">{C.whole}</p>
-            </div>
-          )}
+          <div className="grid gap-4 lg:sticky lg:top-[100px]">
+            {sel && (
+              <>
+                <WalletWelcome screen="buy" />
+                <div role="region" aria-label={C.ticket}>
+                  <TermSheet raised header={`${C.ticket} · ${sel.symbol}`} stamp={p ? { verdict: p.verdict, reason: p.reason || undefined } : undefined}>
+                    <TermLine label="Units" value={p ? fmtUnits(p.held) : "…"} hint="The whole claim" />
+                    <TermLine label={C.worth} value={p ? fmtUsdc(p.value, true) : "…"} />
+                    <TermLine label={C.price} value={p ? fmtUsdc(p.price, true) : "…"} tone="strong" />
+                    <TermLine
+                      label={C.gain}
+                      value={ret ? `${fmtUsdc(ret.profit, true)} · ${fmtBps(ret.bps)}` : "…"}
+                      hint={ret?.annualisedBps != null ? `${fmtBps(ret.annualisedBps)} a year` : undefined}
+                    />
+                    <TermLine label={C.pays} value={fmtDay(sel.settleAt)} hint={`in ${timeUntil(sel.settleAt, now)}`} />
+                    {p && inParts && <p className="mt-2 border-l-2 border-refuse pl-3 text-[13px] leading-relaxed text-ink-2">{p.fillBps === 0 ? C.pausedFund : C.partsFund}</p>}
+                    {ret && ret.profit < 0n && <p className="mt-2 border-l-2 border-refuse pl-3 text-[13px] leading-relaxed text-ink-2">{C.loses}</p>}
+                    {p && p.verdict !== "BUY" && p.reason && <p className="pt-2 text-[13px] text-ink-2">{p.reason}</p>}
+                    {short && !blocked && p?.verdict === "BUY" && (
+                      <p role="status" className="pt-3 text-[13px] text-refuse">
+                        {C.short(fmtUsdc(need, true), fmtUsdc(account.usdc, true), wallet.paysGas)} {TESTNET && <FaucetLink />}
+                      </p>
+                    )}
+                    <div className="mt-4">
+                      {setup.needed ? (
+                        <SetupButton setup={setup} />
+                      ) : (
+                        <Button size="lg" className="w-full" onClick={onBuy} disabled={!can} loading={buy.isPending}>
+                          {buyLabel}
+                        </Button>
+                      )}
+                    </div>
+                  </TermSheet>
+                </div>
+                <TestTokens setup={setup} />
+                <WalletReadError />
+                <p className="t-caption">{C.whole}</p>
+              </>
+            )}
+            {last && !buy.isPending && (
+              <TxDone hash={last.receipt.hash}>
+                {last.receipt.payout === undefined ? C.bought(last.claim) : C.boughtFor(last.claim, fmtUsdc(last.receipt.payout, true))}
+              </TxDone>
+            )}
+            <TxErrorNotice error={buy.error} />
+            {picked !== null && !sel && open.length > 0 && <Notice>{C.gone}</Notice>}
+          </div>
         </div>
       )}
 
@@ -165,7 +194,7 @@ export function BuyScreen() {
             /* Phones: one entry per claim, with the Redeem button in reach. */
             <ul className="a-card sm:hidden">
               {holdings.data.map((h) => {
-                const ready = h.collected || h.settleAt <= now;
+                const { ready, label } = payoutState(h, now);
                 return (
                   <li key={h.claimId.toString()} className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0">
                     <span className="min-w-0">
@@ -175,7 +204,7 @@ export function BuyScreen() {
                         <span className="num text-ink">{fmtUsdc(h.value, true)}</span>
                       </span>
                       <span className="num mt-1 block text-[13px] text-ink-2">
-                        {fmtUnits(h.amount)} units · {ready ? "ready" : `pays in ${timeUntil(h.settleAt, now)}`}
+                        {fmtUnits(h.amount)} units · {label}
                       </span>
                     </span>
                     <Button
@@ -209,7 +238,7 @@ export function BuyScreen() {
                 </thead>
                 <tbody>
                   {holdings.data.map((h) => {
-                    const ready = h.collected || h.settleAt <= now;
+                    const { ready, label } = payoutState(h, now);
                     const busy = redeem.isPending && redeem.variables?.claimId === h.claimId;
                     return (
                       <tr key={h.claimId.toString()}>
@@ -223,7 +252,7 @@ export function BuyScreen() {
                         <td className="r num">{fmtUsdc(h.value, true)}</td>
                         <td className="r">
                           <span className="num block">{fmtDay(h.settleAt)}</span>
-                          <span className="block text-[12px] text-muted">{ready ? "Ready" : `in ${timeUntil(h.settleAt, now)}`}</span>
+                          <span className="block text-[12px] text-muted">{label}</span>
                         </td>
                         <td className="r">
                           <Button
@@ -246,12 +275,18 @@ export function BuyScreen() {
           )}
           {redeem.isError && (
             <div className="mt-3">
-              <Notice tone="error">{errorMessage(redeem.error)}</Notice>
+              <TxErrorNotice error={redeem.error} />
             </div>
           )}
-          {redeem.data?.rolled !== undefined && redeem.data.rolled > 0n && !redeem.isPending && (
+          {redeem.data && !redeem.isPending && (
             <div className="mt-3">
-              <Notice tone="success">{C.partPaid(fmtUsdc(redeem.data.payout ?? 0n, true), fmtUnits(redeem.data.rolled))}</Notice>
+              <TxDone hash={redeem.data.hash}>
+                {redeem.data.rolled
+                  ? C.partPaid(fmtUsdc(redeem.data.payout ?? 0n, true), fmtUnits(redeem.data.rolled))
+                  : redeem.data.payout === undefined
+                    ? C.redeemed
+                    : C.redeemedFor(fmtUsdc(redeem.data.payout, true))}
+              </TxDone>
             </div>
           )}
           <p className="t-caption mt-2">{C.redeemNote}</p>
@@ -263,7 +298,7 @@ export function BuyScreen() {
 
 /// One claim for sale. Prices itself from the vault (the same query the ticket
 /// uses).
-function ClaimRow({ c, active, now, onPick }: { c: OpenClaim; active: boolean; now: number; onPick: () => void }) {
+function ClaimRow({ c, active, focusable, now, onPick }: { c: OpenClaim; active: boolean; focusable: boolean; now: number; onPick: () => void }) {
   const pos = useClaimPosition(c.id, null).data as ClaimPosition | undefined;
   const units = pos?.held ?? c.units;
   const ret = pos ? expectedReturn(pos.price, pos.value, c.settleAt - now) : null;
@@ -272,7 +307,8 @@ function ClaimRow({ c, active, now, onPick }: { c: OpenClaim; active: boolean; n
       type="button"
       role="radio"
       aria-checked={active}
-      aria-label={`${c.symbol} claim, ${fmtUnits(units)} units, pays ${fmtDay(c.settleAt)}`}
+      tabIndex={focusable ? 0 : -1}
+      aria-label={`${c.symbol} claim, ${fmtUnits(units)} units, ${pos ? `costs ${fmtUsdc(pos.price, true)}, ` : ""}pays ${fmtDay(c.settleAt)}`}
       onClick={onPick}
       className={cn(COLS, "relative w-full border-b border-hairline py-3 text-left transition-colors hover:bg-surface-2", active && "bg-surface")}
     >
@@ -284,7 +320,7 @@ function ClaimRow({ c, active, now, onPick }: { c: OpenClaim; active: boolean; n
       <span className="num hidden text-right text-[14px] text-ink-2 sm:block">{fmtUnits(units)}</span>
       <span className="num text-right text-[14px] text-ink">{pos ? fmtUsdc(pos.price, true) : "…"}</span>
       <span className="num hidden text-right text-[14px] text-ink-2 sm:block">{pos ? fmtUsdc(pos.value, true) : "…"}</span>
-      <span className="num hidden text-right text-[14px] text-buy sm:block">{ret ? fmtBps(ret.bps) : "…"}</span>
+      <span className={cn("num hidden text-right text-[14px] sm:block", ret && ret.profit < 0n ? "text-refuse" : "text-buy")}>{ret ? fmtBps(ret.bps) : "…"}</span>
       <span className="text-right">
         <span className="num block text-[14px] text-ink-2">{fmtDay(c.settleAt)}</span>
         <span className="block text-[12px] text-muted">in {timeUntil(c.settleAt, now)}</span>

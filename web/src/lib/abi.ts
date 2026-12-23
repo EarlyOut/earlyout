@@ -118,3 +118,44 @@ export const vaultAbi = parseAbi([
   "function treasury() view returns (address)",
   "event FundImpaired(address indexed fund)",
 ]);
+
+/// Every error a write can end in, from all the contracts it passes through, so a
+/// failed simulation can be explained whichever one raised it.
+export const errorsAbi = parseAbi([
+  // Vault
+  "error NotBuyable(uint8 verdict, string reason)",
+  "error BelowMinPayout(uint256 payout, uint256 minPayout)",
+  "error AboveMaxCost(uint256 cost, uint256 maxCost)",
+  "error UnknownClaim(uint256 claimId)",
+  "error NotHeld(uint256 claimId, uint256 held)",
+  "error AlreadyDue(uint64 settleAt)",
+  "error IssuerNotFailed(address fund)",
+  "error IssuerStillFailed(address fund)",
+  "error NotImpaired(address fund)",
+  "error FundNotListed(address fund)",
+  "error SleeveShort()",
+  "error ReentrancyGuardReentrantCall()",
+  "error ERC4626ExceededMaxDeposit(address receiver, uint256 assets, uint256 max)",
+  "error ERC4626ExceededMaxWithdraw(address owner, uint256 assets, uint256 max)",
+  // ClaimWrapper
+  "error AlreadyCollected()",
+  "error NotCollected()",
+  "error VaultNotSet()",
+  // IssuerStub
+  "error BadFill(uint16 fillBps)",
+  "error IssuerFailed()",
+  "error NavStale(address fund, uint64 updatedAt, uint64 maxAge)",
+  "error NoNav(address fund)",
+  "error NothingPending()",
+  "error OracleReportsFailure(address fund)",
+  "error PayoutsPaused(address fund)",
+  // Shared by several of them
+  "error ZeroAmount()",
+  "error NotDue(uint64 settleAt)",
+  "error NotListed(address fund)",
+  "error NotAllowlisted(address account)",
+  "error SafeERC20FailedOperation(address token)",
+  "error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)",
+  "error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)",
+  "error ERC1155InsufficientBalance(address sender, uint256 balance, uint256 needed, uint256 tokenId)",
+]);

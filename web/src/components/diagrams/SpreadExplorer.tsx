@@ -80,7 +80,7 @@ export function SpreadExplorer() {
   }, [mx, my, reduce, seen, mxs, mys]);
   const labelX = useTransform(mxs, (v) => v + (labelLeft ? -10 : 10));
   const labelY = useTransform(mys, (v) => v - 12);
-  const chartLabel = `Total discount by days until payout, from ${fmtBps(curve[0])} for a claim due now to ${fmtBps(curve[MAX_DAYS])} at ${MAX_DAYS} days. At ${days} days it is ${fmtBps(t.totalBps)}.`;
+  const chartLabel = `Total discount before the Earlyout fee, by days until payout, from ${fmtBps(curve[0])} for a claim due now to ${fmtBps(curve[MAX_DAYS])} at ${MAX_DAYS} days. At ${days} days it is ${fmtBps(t.totalBps)}.`;
 
   const rows = [
     { label: TERM_LABELS[0], v: t.baseBps, swatch: "bg-viz-1" },
@@ -215,7 +215,7 @@ export function SpreadExplorer() {
           </div>
         ))}
         <div className="flex items-baseline justify-between gap-3 pt-2.5">
-          <dt className="font-medium text-ink">{COPY.terms.total}</dt>
+          <dt className="font-medium text-ink">{COPY.terms.total}, before our fee</dt>
           <dd className="num font-medium text-ink">
             <Tween value={t.totalBps} reduce={reduce} />
           </dd>

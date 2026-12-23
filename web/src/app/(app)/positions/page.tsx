@@ -82,7 +82,7 @@ export default function PositionsPage() {
                     <td className="r num">{fmtUnits(BigInt(c.amount))}</td>
                     <td className="r num">{fmtUsdc(BigInt(c.usdcPaid), true)}</td>
                     <td className="r num">{fmtUsdc(worth, true)}</td>
-                    <td className="r num text-buy">
+                    <td className={`r num ${r.profit < 0n ? "text-refuse" : "text-buy"}`}>
                       {fmtUsdc(r.profit, true)} <span className="text-muted">· {fmtBps(r.bps)}</span>
                     </td>
                     <td className="r">

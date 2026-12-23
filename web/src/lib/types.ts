@@ -100,22 +100,29 @@ export type Holding = {
   amount: bigint; // units held (18dp)
   nav: bigint; // 18dp
   collected: boolean; // issuer already paid the wrapper for this claim
+  canCollect: boolean; // payout day has come and the fund would pay it now
   value: bigint; // amount at NAV (6dp)
 };
 
+/// Where a write is: its wallet step, out of one or two, and whether that step was sent.
+export type TxStep = { at: 1 | 2; of: 1 | 2; sent: boolean };
+export type OnStep = (s: TxStep) => void;
+
 export interface Source {
   readonly mode: "mock" | "chain";
+  /// The next reads skip every cache: something changed outside this source.
+  refresh(): void;
   funds(): Promise<Fund[]>;
   quote(fund: Address, amount: bigint): Promise<Quote>;
   vault(): Promise<VaultState>;
   account(address: Address): Promise<Account>;
   issuerFailed(): Promise<boolean>;
-  sell(fund: Address, amount: bigint, minPayout: bigint): Promise<Receipt>;
-  deposit(amount: bigint): Promise<Receipt>;
+  sell(fund: Address, amount: bigint, minPayout: bigint, onStep?: OnStep): Promise<Receipt>;
+  deposit(amount: bigint, onStep?: OnStep): Promise<Receipt>;
   withdraw(amount: bigint): Promise<Receipt>;
   markImpaired(fund: Address): Promise<Receipt>;
   claimPosition(claimId: bigint, amount?: bigint): Promise<ClaimPosition>;
-  buy(claimId: bigint, amount: bigint, maxCost: bigint): Promise<Receipt>;
+  buy(claimId: bigint, amount: bigint, maxCost: bigint, onStep?: OnStep): Promise<Receipt>;
   holdings(address: Address): Promise<Holding[]>;
   redeem(claimId: bigint, amount: bigint): Promise<Receipt>;
 }

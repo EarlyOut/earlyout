@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { buttonClass } from "./buttonClass";
 
@@ -115,10 +115,23 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   );
 }
 
+/// Arrow keys for a radiogroup of buttons: moves focus to the next choice and picks
+/// it. Give the picked radio tabIndex 0 and the others -1.
+export function radioKeys(e: ReactKeyboardEvent<HTMLElement>) {
+  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  const radios = [...e.currentTarget.querySelectorAll<HTMLElement>("[role='radio']")];
+  const at = radios.indexOf(document.activeElement as HTMLElement);
+  if (!step || at === -1) return;
+  e.preventDefault();
+  const next = radios[(at + step + radios.length) % radios.length];
+  next.focus();
+  next.click();
+}
+
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   const reduce = useReducedMotion();
   return (
-    <div role="radiogroup" aria-label={label} className="relative inline-grid max-w-full auto-cols-fr grid-flow-col overflow-x-auto rounded-full bg-sunk p-1">
+    <div role="radiogroup" aria-label={label} onKeyDown={radioKeys} className="relative inline-grid max-w-full auto-cols-fr grid-flow-col overflow-x-auto rounded-full bg-sunk p-1">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -127,6 +140,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cn("pressable relative whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium", active ? "text-ink" : "text-muted hover:text-ink")}
           >

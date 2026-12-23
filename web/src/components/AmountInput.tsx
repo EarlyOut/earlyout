@@ -1,7 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { fmtUnits } from "@/lib/format";
+import { cleanAmount } from "@/lib/amount";
+import { fmtUnits, parseUnitsSafe } from "@/lib/format";
 
 /// An amount field like the figure box on a term sheet: the number large in
 /// the display serif, the unit and the holding in mono beside it.
@@ -21,6 +22,8 @@ export function AmountInput({
   label?: string;
 }) {
   const id = useId();
+  // Digits are there but they read two ways, like a pasted "1,000".
+  const unclear = /\d/.test(value) && parseUnitsSafe(value, decimals) === null;
   return (
     <div className="control px-3.5 pb-2.5 pt-2">
       <div className="flex items-center justify-between gap-3">
@@ -47,14 +50,21 @@ export function AmountInput({
           spellCheck={false}
           placeholder="0"
           value={value}
-          onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ""))}
+          onChange={(e) => onChange(cleanAmount(e.target.value))}
           className="t-figure min-w-0 flex-1 bg-transparent text-[32px] leading-[1.1] outline-none placeholder:text-faint"
           aria-label={`${label} in ${unit}`}
+          aria-invalid={unclear || undefined}
+          aria-describedby={unclear ? `${id}-hint` : undefined}
         />
         <span className="font-mono text-[12px] text-muted" aria-hidden>
           {unit}
         </span>
       </div>
+      {unclear && (
+        <p id={`${id}-hint`} role="alert" className="mt-1 text-[13px] text-refuse">
+          We can&apos;t tell how much this is. Write it like 1000.50, with one dot and no commas.
+        </p>
+      )}
     </div>
   );
 }

@@ -17,3 +17,12 @@ export function positionsSummary(claims: ClaimFigures[]): { cost: bigint; expect
   }
   return { cost, expected, profit: expected - cost };
 }
+
+/// What the pool can expect to keep of each claim's gain once Earlyout's
+/// performance fee is taken. A claim that makes no gain pays no fee.
+export function gainAfterFee(claims: ClaimFigures[], performanceBps: number): bigint {
+  return claims.reduce((sum, c) => {
+    const gain = valueAtPayout(c) - BigInt(c.usdcPaid);
+    return sum + (gain > 0n ? gain - (gain * BigInt(performanceBps)) / 10_000n : gain);
+  }, 0n);
+}

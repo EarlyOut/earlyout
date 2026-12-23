@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AmountInput } from "@/components/AmountInput";
-import { TestTokens } from "@/components/app/TestTokens";
+import { TestUsdc } from "@/components/app/TestTokens";
+import { stepLabel, TxDone, TxErrorNotice, WalletReadError } from "@/components/app/TxNotice";
 import { WalletWelcome } from "@/components/app/WalletWelcome";
 import { Button, Notice, Segmented, Spinner } from "@/components/ui/primitives";
 import { TermSheet } from "@/components/ui/TermSheet";
@@ -15,10 +16,11 @@ import { errorMessage, useAccountState, useDeposit, useFunds, useVault, useWalle
 import { useBook } from "@/hooks/useBook";
 import { COPY } from "@/lib/copy";
 import { fmtBps, fmtUsdc, parseUnitsSafe } from "@/lib/format";
-import { positionsSummary } from "@/lib/positions";
+import { gainAfterFee } from "@/lib/positions";
+import { usdcSpendable } from "@/lib/spend";
+import type { Receipt } from "@/lib/types";
 
 const C = COPY.app.vault;
-const GAS_RESERVE = 100_000n; // 0.10 USDC at 6 decimals
 
 function Figure({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: string }) {
   return (
@@ -38,6 +40,7 @@ export default function VaultPage() {
   const wallet = useWallet();
   const [mode, setMode] = useState<"deposit" | "withdraw">("deposit");
   const [text, setText] = useState("");
+  const [last, setLast] = useState<{ mode: "deposit" | "withdraw"; amount: bigint; hash: Receipt["hash"] } | null>(null);
   const deposit = useDeposit();
   const withdraw = useWithdraw();
   const amount = useMemo(() => parseUnitsSafe(text, 6), [text]);
@@ -47,22 +50,41 @@ export default function VaultPage() {
       ? account.data?.maxDeposit === 0n
       : account.data !== undefined && account.data.shares > 0n && account.data.maxWithdraw === 0n && account.data.sharesValue > 0n;
   // Arc pays gas in USDC, so Max on a deposit keeps a little back for the transaction itself.
-  const usdcSpendable = account.data ? (account.data.usdc > GAS_RESERVE ? account.data.usdc - GAS_RESERVE : 0n) : undefined;
-  const max = mode === "deposit" ? usdcSpendable : account.data?.maxWithdraw;
+  // Without the balances there is no maximum, and nothing can be sent.
+  const max = mode === "deposit" ? account.data && usdcSpendable(account.data.usdc, wallet.paysGas) : account.data?.maxWithdraw;
   const over = amount !== null && max !== undefined && amount > max;
-  const can = amount !== null && amount > 0n && !over && wallet.isConnected && !busy && !paused;
+  const can = amount !== null && amount > 0n && max !== undefined && !over && wallet.isConnected && !busy && !paused;
   // Say which it is: a gate or a late payout can last weeks. While an issuer failure is
   // waiting to be marked down, withdrawals are paused too, so that message comes first.
   const inPool = (funds.data ?? []).filter((f) => f.deployedUsdc > 0n && !f.impaired);
   const failing = inPool.some((f) => f.status === 1);
   const slow = failing ? undefined : inPool.find((f) => f.lateClaims > 0 || f.fillBps < 10_000);
-  const err = deposit.error ?? withdraw.error;
+  // With every dollar in payouts there is nothing to take out, which is not a problem with a fund.
+  const noCash = mode === "withdraw" && vault.data?.idle === 0n && !inPool.some((f) => f.status === 1 || f.lateClaims > 0);
+  // A payout days late closes withdrawals too, so only promise them when the vault allows one.
+  const stillOut = account.data && account.data.maxWithdraw > 0n ? ` ${C.stillOut}` : "";
+  const pausedText = noCash
+    ? C.noCash
+    : mode === "deposit" && slow
+      ? `${C.slowFund(slow.symbol)}${stillOut}`
+      : `${mode === "deposit" ? "Deposits" : "Withdrawals"} are paused while a fund problem is being handled.`;
+  const err = mode === "deposit" ? deposit.error : withdraw.error;
+  const action = !wallet.isConnected
+    ? "Connect a wallet"
+    : busy
+      ? ((mode === "deposit" ? stepLabel(deposit.step) : null) ?? "Working on it")
+      : account.isPending
+        ? "Checking your wallet"
+        : mode === "deposit"
+          ? "Deposit USDC"
+          : "Withdraw USDC";
 
   async function go() {
     if (amount === null) return;
+    setLast(null);
     try {
-      if (mode === "deposit") await deposit.mutateAsync(amount);
-      else await withdraw.mutateAsync(amount);
+      const { hash } = await (mode === "deposit" ? deposit : withdraw).mutateAsync(amount);
+      setLast({ mode, amount, hash });
       setText("");
     } catch {
       // Shown in the ticket through the mutation's error.
@@ -73,7 +95,6 @@ export default function VaultPage() {
   const util = v && v.totalAssets > 0n ? Number((v.deployed * 10000n) / v.totalAssets) : 0;
   // A claim past its payout date may never earn the rest, so it is left out of this figure.
   const held = (book.data?.claims ?? []).filter((c) => c.status === "open");
-  const sum = positionsSummary(held);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
@@ -97,7 +118,7 @@ export default function VaultPage() {
                 <Figure label="Spare cash" value={fmtUsdc(v.idle)} note="Ready to buy payouts" />
                 <Figure label="In payouts" value={fmtUsdc(v.deployed)} note="What the pool paid" />
                 <Figure label="In use" value={fmtBps(util)} note="Of the pool" />
-                <Figure label={COPY.app.vault.toEarn} value={book.data ? fmtUsdc(sum.profit, true) : "…"} />
+                <Figure label={COPY.app.vault.toEarn} value={book.data ? fmtUsdc(gainAfterFee(held, v.performanceBps), true) : "…"} note="After our fee, if every fund pays in full" />
               </dl>
             </section>
           )}
@@ -129,6 +150,9 @@ export default function VaultPage() {
               onChange={(m) => {
                 setMode(m);
                 setText("");
+                setLast(null);
+                deposit.reset();
+                withdraw.reset();
               }}
               options={[
                 { value: "deposit", label: "Deposit" },
@@ -148,19 +172,21 @@ export default function VaultPage() {
             <div className="mt-4">
               <AmountInput value={text} onChange={setText} unit="USDC" decimals={6} balance={max} label={mode === "deposit" ? "Deposit" : "Withdraw"} />
             </div>
-            {paused && (
-              <p className="mt-3 text-[13px] text-refuse">
-                {mode === "deposit" && slow ? C.slowFund(slow.symbol) : `${mode === "deposit" ? "Deposits" : "Withdrawals"} are paused while a fund problem is being handled.`}
-              </p>
-            )}
-            {over && <p className="mt-3 text-[13px] text-refuse">{mode === "deposit" ? "That is more USDC than you can deposit. Keep 0.10 USDC for fees." : "That is more than you can take out right now."}</p>}
-            {err && <p className="mt-3 text-[13px] text-halt">{errorMessage(err)}</p>}
+            {paused && <p className="mt-3 text-[13px] text-refuse">{pausedText}</p>}
+            {over && <p className="mt-3 text-[13px] text-refuse">{mode === "deposit" ? `That is more USDC than you can deposit.${wallet.paysGas ? " Keep 0.10 USDC for fees." : ""}` : "That is more than you can take out right now."}</p>}
             <Button size="lg" className="mt-4 w-full" onClick={go} disabled={!can} loading={busy}>
-              {!wallet.isConnected ? "Connect a wallet" : mode === "deposit" ? "Deposit USDC" : "Withdraw USDC"}
+              {action}
             </Button>
             <p className="t-caption mt-3">You can take out cash the pool is not using. Your share grows as payouts come in.</p>
           </TermSheet>
-          <TestTokens need="deposit" />
+          <WalletReadError />
+          <TxErrorNotice error={err} />
+          {last && (
+            <TxDone hash={last.hash}>
+              {last.mode === "deposit" ? `You added ${fmtUsdc(last.amount, true)} to the pool.` : `${fmtUsdc(last.amount, true)} is back in your wallet.`}
+            </TxDone>
+          )}
+          <TestUsdc />
         </div>
       </div>
     </div>

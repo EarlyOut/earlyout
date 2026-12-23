@@ -2,6 +2,8 @@
 
 import type { Abi, Address, Hex } from "viem";
 import { toCircleCall } from "../circleCall";
+import { pollUntil } from "../poll";
+import { TxError } from "../txError";
 
 /// The browser half of Circle Wallets. A Circle user id lives in this browser;
 /// the server trades it for a short-lived user token. Every write is a Circle
@@ -12,6 +14,8 @@ type Session = { userToken: string; encryptionKey: string; walletId: string; add
 export type CircleState = { status: "off" } | { status: "signing-in" } | ({ status: "ready" } & Session) | { status: "error"; error: string };
 
 const USER_KEY = "earlyout.circleUserId";
+/// Set while signed in, so a reload brings the wallet back.
+const SIGNED_IN_KEY = "earlyout.circleSignedIn";
 const APP_ID = process.env.NEXT_PUBLIC_CIRCLE_APP_ID;
 
 export const circleAvailable = !!APP_ID;
@@ -65,16 +69,30 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return json as T;
 }
 
-/// Runs one PIN challenge in Circle's frame.
+/// Runs one PIN challenge in Circle's frame. Circle's SDK says nothing when the
+/// person closes the frame, so its disappearing is watched for too.
 async function runChallenge(s: { userToken: string; encryptionKey: string }, challengeId: string): Promise<void> {
   const k = await getSdk();
   k.setAuthentication({ userToken: s.userToken, encryptionKey: s.encryptionKey });
-  await new Promise<void>((resolve, reject) =>
+  await new Promise<void>((resolve, reject) => {
+    let gone = 0;
+    let seen = false;
+    const watch = setInterval(() => {
+      if (document.getElementById("sdkIframe")) {
+        seen = true;
+        gone = 0;
+      } else if (seen && ++gone >= 4) {
+        // A finished challenge also removes the frame, but reports back at once.
+        clearInterval(watch);
+        reject(new Error("You closed the Circle window before it finished. Nothing was sent."));
+      }
+    }, 300);
     k.execute(challengeId, (err) => {
+      clearInterval(watch);
       if (err) reject(new Error((err as { message?: string }).message ?? "Cancelled in Circle"));
       else resolve();
-    }),
-  );
+    });
+  });
 }
 
 type SessionReply = { userToken: string; encryptionKey: string; wallet?: { id: string; address: Address }; challengeId?: string };
@@ -96,53 +114,106 @@ export async function signInWithCircle(): Promise<void> {
     }
     if (!r.wallet) throw new Error("Circle did not create the wallet. Try again.");
     set({ status: "ready", userToken: r.userToken, encryptionKey: r.encryptionKey, walletId: r.wallet.id, address: r.wallet.address });
+    remember(true);
   } catch (e) {
     set({ status: "error", error: e instanceof Error ? e.message : "Could not sign in with Circle" });
     throw e;
   }
 }
 
+function remember(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SIGNED_IN_KEY, "1");
+    else localStorage.removeItem(SIGNED_IN_KEY);
+  } catch {}
+}
+
+let restored = false;
+/// After a reload, brings back the wallet that was signed in. Asks for no PIN and
+/// stays signed out quietly if Circle cannot be reached.
+export async function restoreCircle(): Promise<void> {
+  if (restored || !APP_ID || state.status !== "off") return;
+  restored = true;
+  try {
+    if (localStorage.getItem(SIGNED_IN_KEY) !== "1" || !localStorage.getItem(USER_KEY)) return;
+  } catch {
+    return;
+  }
+  set({ status: "signing-in" });
+  try {
+    await refreshSession();
+  } catch {
+    set({ status: "off" });
+  }
+}
+
 export function signOutOfCircle() {
+  remember(false);
   set({ status: "off" });
 }
 
 type CircleTx = { id: string; state: string; txHash?: Hex; errorReason?: string };
 
-/// Circle user tokens last about an hour. On an expired token, get a fresh one
-/// for the same user and try once more.
-async function withFreshToken<T>(fn: (s: Session) => Promise<T>): Promise<T> {
-  if (state.status !== "ready") throw new Error("Sign in with Circle first");
-  try {
-    return await fn(state);
-  } catch (e) {
-    if (!(e instanceof Error) || !/token/i.test(e.message)) throw e;
-    const r = await post<SessionReply>("/api/circle/session", { userId: userId() });
-    if (!r.wallet) throw e;
-    const next: Session = { userToken: r.userToken, encryptionKey: r.encryptionKey, walletId: r.wallet.id, address: r.wallet.address };
-    set({ status: "ready", ...next });
-    return fn(next);
-  }
+const isTokenError = (e: unknown) => e instanceof Error && /token/i.test(e.message);
+
+/// Circle user tokens last about an hour. Gets a fresh one for the same user.
+async function refreshSession(): Promise<Session> {
+  const r = await post<SessionReply>("/api/circle/session", { userId: userId() });
+  if (!r.wallet) throw new Error("Sign in with Circle again");
+  const next: Session = { userToken: r.userToken, encryptionKey: r.encryptionKey, walletId: r.wallet.id, address: r.wallet.address };
+  set({ status: "ready", ...next });
+  return next;
 }
 
 /// Sends one contract call from the Circle wallet and waits for its Arc hash.
 export async function circleWrite(call: { address: Address; abi: Abi; functionName: string; args: readonly unknown[] }): Promise<Hex> {
-  const { s, refId } = await withFreshToken(async (s) => {
-    const { challengeId, refId } = await post<{ challengeId: string; refId: string }>("/api/circle/execute", {
+  if (state.status !== "ready") throw new Error("Sign in with Circle first");
+  let s: Session = state;
+  const ask = () =>
+    post<{ challengeId: string; refId: string }>("/api/circle/execute", {
       userToken: s.userToken,
       walletId: s.walletId,
       contractAddress: call.address,
       ...toCircleCall(call.abi, call.functionName, call.args),
     });
-    await runChallenge(s, challengeId);
-    return { s, refId };
+  // Only asking for the challenge is tried twice: once the person has approved it, a second try could send it again.
+  const { challengeId, refId } = await ask().catch(async (e) => {
+    if (!isTokenError(e)) throw e;
+    s = await refreshSession();
+    return ask();
   });
-  const started = Date.now();
-  while (Date.now() - started < 180_000) {
-    await new Promise((r) => setTimeout(r, 1_500));
+
+  let answered = false;
+  const findTx = async () => {
     const { tx } = await post<{ tx: CircleTx | null }>("/api/circle/tx", { userToken: s.userToken, walletId: s.walletId, refId });
-    if (!tx) continue;
-    if (["FAILED", "DENIED", "CANCELLED"].includes(tx.state)) throw new Error(tx.errorReason ? `Circle: ${tx.errorReason}` : "The transaction failed in Circle");
-    if (tx.txHash && ["SENT", "CONFIRMED", "COMPLETE"].includes(tx.state)) return tx.txHash;
+    answered = true;
+    return tx ?? undefined;
+  };
+  const poll = <T>(read: () => Promise<T | undefined>, timeoutMs: number) =>
+    pollUntil(read, {
+      timeoutMs,
+      delay: () => 1_500,
+      onError: async (e) => {
+        if (isTokenError(e)) s = await refreshSession();
+      },
+    });
+
+  try {
+    await runChallenge(s, challengeId);
+  } catch (e) {
+    // The frame can close or fail just after the PIN was accepted. Believe Circle's record, not the frame.
+    if (!(await poll(findTx, 6_000))) {
+      if (answered) throw e;
+      throw new TxError("We could not check with Circle whether this went through. Check your balance before you try again.", { pending: true });
+    }
   }
-  throw new Error("Still waiting for Circle to send the transaction. Check again shortly.");
+  const done = await poll(async () => {
+    const tx = await findTx();
+    if (!tx) return undefined;
+    if (["FAILED", "DENIED", "CANCELLED"].includes(tx.state)) return tx;
+    return tx.txHash && ["SENT", "CONFIRMED", "COMPLETE"].includes(tx.state) ? tx : undefined;
+  }, 180_000);
+  if (!done) throw new TxError("You approved this in Circle, but it has not reached Arc yet. Check your balance before you try again.", { pending: true });
+  if (["FAILED", "DENIED", "CANCELLED"].includes(done.state)) throw new TxError(done.errorReason ? `Circle: ${done.errorReason}` : "The transaction failed in Circle", { hash: done.txHash });
+  return done.txHash!;
 }

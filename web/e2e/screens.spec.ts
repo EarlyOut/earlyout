@@ -14,11 +14,11 @@ test.describe("Screens", () => {
     await expect(page.getByText("Waiting for payout").filter({ visible: true }).first()).toBeVisible();
   });
 
-  test("api page offers request access", async ({ page }) => {
+  test("api page says no key is needed and how to reach us", async ({ page }) => {
     await page.goto("/api-access");
-    await expect(page.getByRole("heading", { level: 1, name: "API and keys" })).toBeVisible();
-    const ask = page.getByRole("link", { name: "Request access" });
-    await expect(ask).toHaveAttribute("href", /^mailto:.+subject=Earlyout%20API%20access/);
+    await expect(page.getByRole("heading", { level: 1, name: "API", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "No key needed" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Email us" })).toHaveAttribute("href", /^mailto:.+subject=Earlyout%20API$/);
     await expect(page.getByText("/api/quote", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Example response" }).getByText('"verdict"')).toBeVisible();
   });
@@ -29,6 +29,7 @@ test.describe("Screens", () => {
     const open = page.getByRole("radiogroup", { name: "Claims for sale" });
     const first = open.getByRole("radio").first();
     await expect(first).toBeVisible();
+    await expect(first).toHaveAttribute("aria-label", /costs \$/);
     const name = await first.getAttribute("aria-label");
     const before = await open.getByRole("radio").count();
     await first.click();
@@ -39,6 +40,18 @@ test.describe("Screens", () => {
     await expect(yours.getByRole("button", { name: "Redeem" }).filter({ visible: true })).toHaveCount(1);
     await expect(open.getByRole("radio")).toHaveCount(before - 1);
     await expect(open.getByRole("radio", { name: name! })).toHaveCount(0);
+    await expect(page.getByText(/^Bought for \$/)).toBeVisible();
+  });
+
+  test("arrow keys move between claims", async ({ page }) => {
+    await page.goto("/buy");
+    const radios = page.getByRole("radiogroup", { name: "Claims for sale" }).getByRole("radio");
+    await expect(page.getByRole("button", { name: /^Buy for \$/ })).toBeEnabled();
+    await radios.first().focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(radios.nth(1)).toBeFocused();
+    await expect(radios.nth(1)).toHaveAttribute("aria-checked", "true");
+    await expect(radios.first()).toHaveAttribute("aria-checked", "false");
   });
 
   test("dialogs keep focus while typing, trap Tab and close on Escape", async ({ page }) => {

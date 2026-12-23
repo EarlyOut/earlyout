@@ -91,7 +91,7 @@ export default function SalesPage() {
                   <th>Fund</th>
                   <th className="r">Amount</th>
                   <th className="r">USDC received</th>
-                  <th className="r">Discount</th>
+                  <th className="r">Discount and fee</th>
                   <th>Sold</th>
                   <th>Pays</th>
                   <th>Status</th>

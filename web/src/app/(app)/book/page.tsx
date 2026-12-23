@@ -8,11 +8,12 @@ import { FundMark } from "@/components/brand/FundMark";
 import { Notice, Segmented, Spinner } from "@/components/ui/primitives";
 import { ClaimsTimeline } from "@/components/viz/ClaimsTimeline";
 import { useBook } from "@/hooks/useBook";
+import { useVault } from "@/hooks/useEarlyout";
 import { useNow } from "@/hooks/useNow";
 import { txUrl } from "@/lib/chain";
 import { COPY } from "@/lib/copy";
 import { fmtBps, fmtDay, fmtUnits, fmtUsdc, shortAddr, timeUntil } from "@/lib/format";
-import { positionsSummary } from "@/lib/positions";
+import { gainAfterFee, positionsSummary } from "@/lib/positions";
 
 const C = COPY.app.book;
 
@@ -31,6 +32,9 @@ export default function BookPage() {
   const symbols = Array.from(new Set(book.data?.claims.map((c) => c.symbol) ?? []));
   const rows = (book.data?.claims ?? []).filter((c) => filter === "all" || c.symbol === filter);
   const sum = positionsSummary(rows);
+  const pool = useVault().data;
+  // A claim past its payout date may never pay the rest, so it is left out of the gain.
+  const gain = pool && gainAfterFee(rows.filter((c) => c.status === "open"), pool.performanceBps);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
@@ -60,7 +64,7 @@ export default function BookPage() {
                 ["Open claims", String(rows.length)],
                 ["Paid for them", fmtUsdc(sum.cost)],
                 ["Worth at fund price", fmtUsdc(sum.expected, true)],
-                ["Still to be earned", fmtUsdc(sum.profit, true)],
+                [COPY.app.vault.toEarn, gain === undefined ? "…" : fmtUsdc(gain, true)],
               ] as const
             ).map(([k, v]) => (
               <div key={k} className="bg-canvas px-4 py-4">
@@ -149,7 +153,7 @@ export default function BookPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="t-caption">
-              Read live from the Vault on Arc. A claim leaves the book once it is bought or paid. If the fund pays only part, the rest comes back with a new payout date.
+              Read live from the Vault on Arc. The discount here leaves out the Earlyout fee, which My sales includes. The expected gain is after our share, if every fund pays in full. A claim leaves the book once it is bought or paid. If the fund pays only part, the rest comes back with a new payout date.
             </p>
             <Link href="/buy" className="text-[14px] font-medium text-ink underline underline-offset-4">
               {C.buyLink}

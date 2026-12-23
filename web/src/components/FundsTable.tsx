@@ -1,6 +1,7 @@
 "use client";
 
 import { FundMark } from "./brand/FundMark";
+import { radioKeys } from "./ui/primitives";
 import { fmtBps, fmtDuration, fmtNav, fmtUsdc } from "@/lib/format";
 import { displayName, isScheduled } from "@/lib/glossary";
 import { indicativeBid, type Market } from "@/lib/pricing";
@@ -51,8 +52,8 @@ export function FundsTable({
             <span className="text-right">Pays in</span>
             <span className="hidden text-right sm:block">Status</span>
           </div>
-          <div role="radiogroup" aria-label="Fund">
-            {buyable.map((f) => {
+          <div role="radiogroup" aria-label="Fund" onKeyDown={radioKeys}>
+            {buyable.map((f, i) => {
               const active = f.address === value;
               const st = statusOf(f, now);
               const bid = market ? indicativeBid(f, now, market) : null;
@@ -62,7 +63,8 @@ export function FundsTable({
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  aria-label={`${f.symbol}, ${f.name}`}
+                  tabIndex={active || (i === 0 && !buyable.some((x) => x.address === value)) ? 0 : -1}
+                  aria-label={`${f.symbol}, ${f.name}, ${bid ? `you get ${fmtUsdc(bid.perUnit)} a unit, ` : ""}pays in ${fmtDuration(f.settlementDelay)}, ${st.label}`}
                   onClick={() => onChange(f)}
                   className={cn(
                     COLS,
@@ -76,6 +78,8 @@ export function FundsTable({
                     <span className="min-w-0">
                       <span className="block text-[15px] font-medium text-ink">{f.symbol}</span>
                       <span className="block truncate text-[13px] text-muted">{displayName(f.name)}</span>
+                      {/* Phones have no status column, so a fund with a problem says so here. */}
+                      {st.label !== "Open" && <span className={cn("block text-[12px] font-medium sm:hidden", st.cls)}>{st.label}</span>}
                     </span>
                   </span>
                   <span className="num hidden text-right text-[14px] text-ink-2 sm:block">{fmtNav(f.nav)}</span>
@@ -84,7 +88,10 @@ export function FundsTable({
                     <span className="block text-[12px] text-muted">{bid ? `${fmtBps(bid.spreadBps)} discount` : ""}</span>
                   </span>
                   <span className="num text-right text-[14px] text-ink-2">{fmtDuration(f.settlementDelay)}</span>
-                  <span className={cn("chip-status hidden justify-self-end sm:inline-flex", st.cls)}>{st.label}</span>
+                  {/* .chip-status sets its own display, so the wrapper does the hiding. */}
+                  <span className="hidden justify-self-end sm:block">
+                    <span className={cn("chip-status", st.cls)}>{st.label}</span>
+                  </span>
                 </button>
               );
             })}
@@ -94,7 +101,7 @@ export function FundsTable({
       )}
 
       {daily.length > 0 && (
-        <div className="opacity-80">
+        <div>
           <div className="t-label mb-2">Daily-liquidity funds, for comparison</div>
           <div className={cn(COLS, head)}>
             <span>Fund</span>

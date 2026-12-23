@@ -5,7 +5,8 @@ import Link from "next/link";
 import { AmountInput } from "@/components/AmountInput";
 import { FundsTable } from "@/components/FundsTable";
 import { QuoteCard } from "@/components/QuoteCard";
-import { TestTokens } from "@/components/app/TestTokens";
+import { SetupButton, TestTokens, useTestSetup } from "@/components/app/TestTokens";
+import { stepLabel, TxErrorNotice, WalletReadError } from "@/components/app/TxNotice";
 import { WalletWelcome } from "@/components/app/WalletWelcome";
 import { GlassBackdrop } from "@/components/art/GlassBackdrop";
 import { GLASS_BG } from "@/components/art/glass";
@@ -25,7 +26,8 @@ const C = COPY.app.sell;
 
 export default function SellPage() {
   const funds = useFunds();
-  const market = marketFrom(useVault().data);
+  const pool = useVault().data;
+  const market = marketFrom(pool);
   const wallet = useWallet();
   const account = useAccountState();
   const now = useNow();
@@ -34,10 +36,11 @@ export default function SellPage() {
   const [amountText, setAmountText] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const sell = useSell();
+  const setup = useTestSetup(fund?.address);
 
   const amount = useMemo(() => parseUnitsSafe(amountText, 18), [amountText]);
   const quote = useQuote(fund?.address, amount && amount > 0n ? amount : null);
-  const balance = fund && account.data ? account.data.fundBalances[fund.address] : undefined;
+  const balance = fund && account.data ? (account.data.fundBalances[fund.address] ?? 0n) : undefined;
   const overBalance = amount !== null && balance !== undefined && amount > balance;
   // An empty amount shows no quote, even if an earlier one is still cached.
   const q = amount && amount > 0n ? quote.data : undefined;
@@ -47,9 +50,21 @@ export default function SellPage() {
   const fresh = !!q && !quote.isPlaceholderData;
   const busy = sell.isPending;
   // ClaimWrapper only takes fund tokens from allowlisted wallets, so the sale
-  // would revert after the approval. Point those wallets at test tokens instead.
+  // would revert after the approval. Those get test tokens from the same button.
   const blocked = account.data?.claimAllowlisted === false;
-  const canSell = !!fund && fresh && q.verdict === "BUY" && amount !== null && amount > 0n && wallet.isConnected && !blocked && !overBalance && !busy;
+  // Until the balance is known, nothing here can be checked, so nothing can be sold.
+  const canSell = !!fund && fresh && q.verdict === "BUY" && amount !== null && amount > 0n && wallet.isConnected && balance !== undefined && !blocked && !overBalance && !busy;
+  const sellLabel = !wallet.isConnected
+    ? "Connect a wallet to sell"
+    : blocked
+      ? "This wallet can't sell yet"
+      : busy
+        ? (stepLabel(sell.step) ?? "Checking the sale")
+        : account.isPending
+          ? "Checking your wallet"
+          : q?.verdict !== "BUY"
+            ? "Sell"
+            : `Sell for ${fmtUsdc(q.payout, q.payout < 10_000n)}`;
 
   async function onSell() {
     if (!fund || !q || !fresh || amount === null) return;
@@ -94,23 +109,25 @@ export default function SellPage() {
                     pending={quote.isFetching}
                     symbol={fund.symbol}
                     inParts={fund.fillBps < 10_000}
+                    pool={pool}
+                    error={amount && amount > 0n && quote.isError ? errorMessage(quote.error) : undefined}
+                    onRetry={() => void quote.refetch()}
                     action={
-                      <Button size="lg" className="w-full" onClick={onSell} disabled={!canSell} loading={busy}>
-                        {!wallet.isConnected
-                          ? "Connect a wallet to sell"
-                          : blocked
-                          ? "Get test tokens first"
-                          : q?.verdict !== "BUY"
-                            ? "Sell"
-                            : `Sell for ${fmtUsdc(q.payout, q.payout < 10_000n)}`}
-                      </Button>
+                      setup.needed ? (
+                        <SetupButton setup={setup} />
+                      ) : (
+                        <Button size="lg" className="w-full" onClick={onSell} disabled={!canSell} loading={busy}>
+                          {sellLabel}
+                        </Button>
+                      )
                     }
                   />
                 </div>
               </TermSheet>
             </div>
-            <TestTokens need="sell" />
-            {sell.isError && <Notice tone="error">{errorMessage(sell.error)}</Notice>}
+            <TestTokens setup={setup} />
+            <WalletReadError />
+            <TxErrorNotice error={sell.error} />
             <p className="t-caption">{C.settlementNote} Testnet only.</p>
           </div>
 

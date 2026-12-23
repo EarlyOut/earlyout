@@ -27,7 +27,7 @@ export const APP_NAV: { group: NavGroup; items: { href: string; label: string }[
   },
   {
     group: "Platforms",
-    items: [{ href: "/api-access", label: "API and keys" }],
+    items: [{ href: "/api-access", label: "API" }],
   },
 ];
 

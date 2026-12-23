@@ -196,7 +196,7 @@ function Bid({ fund }: { fund?: Fund }) {
 }
 
 /// The small panel at the top of each "how a sale works" step, drawn from the
-/// same live reads as the hero: the quote, the one signature, the public book.
+/// same live reads as the hero: the quote, the sale, the public book.
 export function StepVisual({ step }: { step: 0 | 1 | 2 }) {
   if (step === 0) return <StepQuote />;
   if (step === 1)
@@ -206,7 +206,7 @@ export function StepVisual({ step }: { step: 0 | 1 | 2 }) {
           ["You send", "ACRED"],
           ["You receive", "USDC"],
           ["Network", "Arc"],
-          ["Signatures", "1"],
+          ["Settles in", "1 transaction"],
         ]}
       />
     );

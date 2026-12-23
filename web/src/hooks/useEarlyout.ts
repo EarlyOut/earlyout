@@ -1,13 +1,14 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Address } from "viem";
-import type { ClaimPosition } from "@/lib/types";
+import type { ClaimPosition, OnStep, TxStep } from "@/lib/types";
 import { useAccount } from "wagmi";
 import { source } from "@/lib/source";
 import { MODE } from "@/lib/addresses";
 import { circleStore, type CircleState } from "@/lib/circle/wallet";
+import { errorText } from "@/lib/txError";
 
 const OFF: CircleState = { status: "off" };
 
@@ -18,12 +19,13 @@ export function useCircle(): CircleState {
 
 const MOCK_ACCOUNT = "0x000000000000000000000000000000000000d3b0" as Address;
 
+/// The wallet in use. `paysGas`: its own USDC covers the network fee, which Circle wallets are spared.
 export function useWallet() {
   const acc = useAccount();
   const circle = useCircle();
-  if (MODE === "mock") return { address: MOCK_ACCOUNT, isConnected: true, chainId: 5042002 };
-  if (circle.status === "ready") return { address: circle.address, isConnected: true, chainId: 5042002 };
-  return { address: acc.address, isConnected: acc.isConnected, chainId: acc.chainId };
+  if (MODE === "mock") return { address: MOCK_ACCOUNT, isConnected: true, chainId: 5042002, paysGas: true };
+  if (circle.status === "ready") return { address: circle.address, isConnected: true, chainId: 5042002, paysGas: false };
+  return { address: acc.address, isConnected: acc.isConnected, chainId: acc.chainId, paysGas: true };
 }
 
 export function useFunds() {
@@ -63,17 +65,26 @@ function useInvalidateAll() {
   return () => qc.invalidateQueries();
 }
 
-export function useSell() {
+/// A write that may need an approval first. `step` is what the wallet is on now.
+function useSteppedWrite<V, R>(write: (v: V, onStep: OnStep) => Promise<R>) {
   const done = useInvalidateAll();
-  return useMutation({
-    mutationFn: (v: { fund: Address; amount: bigint; minPayout: bigint }) => source.sell(v.fund, v.amount, v.minPayout),
+  const [step, setStep] = useState<TxStep | null>(null);
+  const mutation = useMutation({
+    mutationFn: (v: V) => {
+      setStep(null);
+      return write(v, setStep);
+    },
     onSettled: done,
   });
+  return { ...mutation, step };
+}
+
+export function useSell() {
+  return useSteppedWrite((v: { fund: Address; amount: bigint; minPayout: bigint }, onStep) => source.sell(v.fund, v.amount, v.minPayout, onStep));
 }
 
 export function useDeposit() {
-  const done = useInvalidateAll();
-  return useMutation({ mutationFn: (amount: bigint) => source.deposit(amount), onSettled: done });
+  return useSteppedWrite((amount: bigint, onStep) => source.deposit(amount, onStep));
 }
 
 export function useWithdraw() {
@@ -99,11 +110,7 @@ export function useClaimPositions(ids: bigint[]): Map<bigint, ClaimPosition> {
 }
 
 export function useBuy() {
-  const done = useInvalidateAll();
-  return useMutation({
-    mutationFn: (v: { claimId: bigint; amount: bigint; maxCost: bigint }) => source.buy(v.claimId, v.amount, v.maxCost),
-    onSettled: done,
-  });
+  return useSteppedWrite((v: { claimId: bigint; amount: bigint; maxCost: bigint }, onStep) => source.buy(v.claimId, v.amount, v.maxCost, onStep));
 }
 
 /// The claims the connected wallet holds, bought from the vault.
@@ -171,10 +178,13 @@ export function useGetTestTokens() {
         body: JSON.stringify({ address }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? "Could not set up the demo wallet");
+      if (!res.ok) throw new Error(body.error ?? "Could not set up your wallet");
       return body as { ok: boolean; transactions?: string[] };
     },
-    onSettled: done,
+    onSettled: () => {
+      source.refresh();
+      return done();
+    },
   });
 }
 
@@ -187,11 +197,5 @@ export function setDemoKey(v: string) {
   window.sessionStorage.setItem("earlyout-demo-key", v.trim());
 }
 
-export function errorMessage(e: unknown): string {
-  if (!e) return "";
-  const msg = e instanceof Error ? e.message : String(e);
-  if (/user rejected|denied/i.test(msg)) return "You cancelled the transaction";
-  const m = msg.match(/reason:\s*([^\n]+)/i);
-  if (m) return m[1].trim();
-  return msg.split("\n")[0].slice(0, 160);
-}
+/// One plain sentence for any error a screen can meet.
+export const errorMessage = errorText;

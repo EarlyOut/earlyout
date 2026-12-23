@@ -85,7 +85,8 @@ function deployed() {
 function lpLock(): 0 | 1 | 2 {
   const held = state.funds.map(live).filter((f) => f.deployedUsdc > 0n);
   if (state.issuerFailed && held.some((f) => !f.impaired)) return 2;
-  return held.some((f) => (f.impaired ? !state.issuerFailed : f.fillBps < 10_000)) ? 1 : 0;
+  // Nothing here is ever written off or days overdue, so those two rules never come into play.
+  return held.some((f) => f.impaired || f.fillBps < 10_000) ? 1 : 0;
 }
 
 function fakeHash(): Hex {
@@ -96,6 +97,7 @@ const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const mockSource: Source = {
   mode: "mock",
+  refresh() {},
   async funds() {
     await delay(120);
     return state.funds.map((f) => ({ ...live(f), status: state.issuerFailed ? 1 : 0 }));
@@ -274,7 +276,7 @@ export const mockSource: Source = {
       .map(([id, amount]) => {
         const pos = mockPosition(BigInt(id));
         const f = state.funds.find((x) => x.address === pos.fund)!;
-        return { claimId: BigInt(id), fund: f.address, symbol: f.symbol, settleAt: pos.settleAt, amount, nav: f.nav, collected: false, value: (amount * f.nav) / 10n ** 30n };
+        return { claimId: BigInt(id), fund: f.address, symbol: f.symbol, settleAt: pos.settleAt, amount, nav: f.nav, collected: false, canCollect: pos.settleAt <= Math.floor(Date.now() / 1000), value: (amount * f.nav) / 10n ** 30n };
       });
   },
   async redeem(claimId, amount): Promise<Receipt> {

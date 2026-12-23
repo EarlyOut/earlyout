@@ -1,19 +1,27 @@
 "use client";
 
-import { Spinner } from "./ui/primitives";
+import { formatUnits } from "viem";
+import { Button, Spinner } from "./ui/primitives";
 import { TermLine } from "./ui/TermSheet";
 import { VerdictStamp } from "./ui/VerdictStamp";
 import { SpreadBar } from "./viz/SpreadBar";
-import type { Quote } from "@/lib/types";
+import type { Quote, VaultState } from "@/lib/types";
 import { bpsSum, termList } from "@/lib/types";
 import { COPY, FEE_LABEL, TERM_LABELS } from "@/lib/copy";
 import { fmtBps, fmtCut, fmtDay, fmtUsdc, timeAgo } from "@/lib/format";
 import { annualisedBps, daysSkipped } from "@/lib/metrics";
+import { largestSale, poolRoom } from "@/lib/spend";
 import { useNow } from "@/hooks/useNow";
 
 /// What the seller can do instead, in plain words, when the pool will not buy.
-export function blockedHint(q: Quote, symbol: string): string {
-  if (q.reason === "Over the fund cap") return `The pool can take ${fmtUsdc(q.capacityLeft)} more of ${symbol} right now. Try a smaller amount.`;
+/// Both size limits count: a sale under the fund's limit can still be more than the pool's cash.
+export function blockedHint(q: Quote, symbol: string, pool: VaultState | undefined): string {
+  if (q.reason === "Over the fund cap" || q.reason === "Vault short of USDC") {
+    const best = largestSale(q, pool);
+    if (best) return `The most the pool can take right now is about ${formatUnits(best.amount, 18)} ${symbol}, which pays you ${fmtUsdc(best.payout, best.payout < 10_000n)}.`;
+    if (poolRoom(q, pool) === 0n) return `The pool can't take any more ${symbol} right now. Please check back later.`;
+  }
+  if (q.reason === "Over the fund cap") return `This is more ${symbol} than the pool can take right now. Try a smaller amount.`;
   if (q.reason === "Amount too small") return "This amount is too small to pay out anything. Try a larger amount.";
   if (q.reason === "Vault short of USDC") return "The pool doesn't have enough spare cash for this sale right now. Try a smaller amount.";
   if (q.reason === "Fund has paused payouts") return "This fund has stopped paying redemptions for now, so the pool can't buy them.";
@@ -24,8 +32,36 @@ export function blockedHint(q: Quote, symbol: string): string {
 
 /// The sale, in the order a seller reads it: what you get, the answer, then
 /// why. `inParts`: the fund pays each redemption over several rounds. Sits inside the "Your sale" term sheet under the amount field.
-export function QuoteCard({ quote, pending, symbol, inParts, action }: { quote?: Quote; pending: boolean; symbol: string; inParts: boolean; action?: React.ReactNode }) {
+export function QuoteCard({
+  quote,
+  pending,
+  symbol,
+  inParts,
+  pool,
+  error,
+  onRetry,
+  action,
+}: {
+  quote?: Quote;
+  pending: boolean;
+  symbol: string;
+  inParts: boolean;
+  pool: VaultState | undefined;
+  error?: string;
+  onRetry?: () => void;
+  action?: React.ReactNode;
+}) {
   const now = useNow(10_000);
+  if (!quote && error) {
+    return (
+      <div role="alert" className="flex min-h-28 flex-col items-center justify-center gap-3 text-center text-[14px] text-ink-2">
+        <span>Could not get a price. {error}</span>
+        <Button size="sm" variant="secondary" onClick={onRetry} loading={pending}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
   if (!quote) {
     return (
       <div className="flex min-h-28 items-center justify-center text-[14px] text-muted">
@@ -43,7 +79,8 @@ export function QuoteCard({ quote, pending, symbol, inParts, action }: { quote?:
   const yearly = annualisedBps(total, wait);
   const buy = quote.verdict === "BUY";
   // Show capacity only when this sale would use most of what is left.
-  const tight = buy && quote.capacityLeft > 0n && quote.payout * 10n >= quote.capacityLeft * 8n;
+  const room = poolRoom(quote, pool);
+  const tight = buy && room > 0n && (quote.payout + quote.saleFee) * 10n >= room * 8n;
 
   return (
     <div aria-busy={pending || undefined}>
@@ -60,7 +97,7 @@ export function QuoteCard({ quote, pending, symbol, inParts, action }: { quote?:
             {inParts ? COPY.figures.skipAverage(skip.value, unit) : COPY.figures.skip(skip.value, unit)}. {yearly === null ? COPY.figures.withinWeek : COPY.figures.annualised(fmtBps(yearly))}.
           </>
         ) : (
-          blockedHint(quote, symbol)
+          blockedHint(quote, symbol, pool)
         )}
       </p>
       {buy && inParts && <p className="mt-2 border-l-2 border-refuse pl-3 text-[13px] leading-relaxed text-ink-2">{COPY.figures.inParts}</p>}
@@ -84,7 +121,7 @@ export function QuoteCard({ quote, pending, symbol, inParts, action }: { quote?:
         <SpreadBar thin legend={false} className="my-3" bps={terms} />
         {buy && <TermLine label="Minimum you'll get" value={fmtUsdc(minOut, true)} />}
         <TermLine label={inParts ? "First payout" : "Fund pays out"} value={fmtDay(quote.settleAt)} />
-        {tight && <TermLine label={`Room left for ${symbol}`} value={fmtUsdc(quote.capacityLeft)} />}
+        {tight && <TermLine label={`Room left for ${symbol}`} value={fmtUsdc(room)} />}
       </details>
     </div>
   );

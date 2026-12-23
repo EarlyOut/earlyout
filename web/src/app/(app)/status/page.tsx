@@ -2,6 +2,7 @@
 
 import { AppHeader } from "@/components/AppHeader";
 import { useOperator } from "@/components/app/DemoGate";
+import { TxErrorNotice } from "@/components/app/TxNotice";
 import { FundMark } from "@/components/brand/FundMark";
 import { Button, Notice, Spinner } from "@/components/ui/primitives";
 import { TermSheet } from "@/components/ui/TermSheet";
@@ -106,7 +107,7 @@ export default function StatusPage() {
           </Button>
         </div>
       ))}
-      {impair.isError && <Notice tone="error">{errorMessage(impair.error)}</Notice>}
+      <TxErrorNotice error={impair.error} />
 
       <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-8 ${op.enabled ? "lg:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8">
@@ -117,7 +118,7 @@ export default function StatusPage() {
             </section>
           )}
           {daily.length > 0 && (
-            <section aria-label="Daily-liquidity funds" className="opacity-85">
+            <section aria-label="Daily-liquidity funds">
               <div className="t-label mb-3">Daily-liquidity funds, for comparison</div>
               {table("Daily-liquidity funds", daily)}
             </section>
