@@ -9,6 +9,7 @@ import {NavOracle} from "../src/NavOracle.sol";
 import {IssuerStub} from "../src/IssuerStub.sol";
 import {ClaimToken} from "../src/ClaimToken.sol";
 import {ClaimWrapper} from "../src/ClaimWrapper.sol";
+import {ClaimPricer} from "../src/ClaimPricer.sol";
 import {Vault} from "../src/Vault.sol";
 
 /// Deploys Earlyout to Arc testnet.
@@ -24,6 +25,7 @@ contract Deploy is Script {
         IssuerStub issuer;
         ClaimToken claims;
         ClaimWrapper wrapper;
+        ClaimPricer pricer;
         Vault vault;
         FundToken fundA;
         FundToken fundB;
@@ -62,14 +64,16 @@ contract Deploy is Script {
     }
 
     function _deploy(Params memory p) internal returns (Deployed memory d) {
-        d.registry = new FundRegistry(50, 300);
+        d.registry = new FundRegistry(50, 300, 500);
         d.oracle = new NavOracle(p.deployer);
         d.issuer = new IssuerStub(IERC20(USDC), d.registry, d.oracle);
         d.claims = new ClaimToken();
         d.wrapper = new ClaimWrapper(IERC20(USDC), d.registry, d.issuer, d.claims);
-        d.vault = new Vault(IERC20(USDC), d.registry, d.oracle, d.claims, d.wrapper);
+        d.pricer = new ClaimPricer(d.registry, d.oracle);
+        d.vault = new Vault(IERC20(USDC), d.registry, d.oracle, d.claims, d.wrapper, d.pricer);
         d.claims.setWrapper(address(d.wrapper));
         d.wrapper.setVault(address(d.vault));
+        d.registry.setReporter(address(d.wrapper)); // without it, no part payment can be collected
         d.fundA = new FundToken("Apollo Diversified Credit (stand-in)", "ACRED");
         d.fundB = new FundToken("ACRED demo window", "ACREDd");
     }
@@ -128,6 +132,7 @@ contract Deploy is Script {
         vm.serializeAddress(json, "IssuerStub", address(d.issuer));
         vm.serializeAddress(json, "ClaimToken", address(d.claims));
         vm.serializeAddress(json, "ClaimWrapper", address(d.wrapper));
+        vm.serializeAddress(json, "ClaimPricer", address(d.pricer));
         vm.serializeAddress(json, "Vault", address(d.vault));
         vm.serializeAddress(json, "FundA_ACRED", address(d.fundA));
         vm.serializeAddress(json, "FundB_ACREDd", address(d.fundB));
@@ -140,6 +145,7 @@ contract Deploy is Script {
         console.log("ISSUER_STUB=%s", address(d.issuer));
         console.log("CLAIM_TOKEN=%s", address(d.claims));
         console.log("CLAIM_WRAPPER=%s", address(d.wrapper));
+        console.log("CLAIM_PRICER=%s", address(d.pricer));
         console.log("VAULT=%s", address(d.vault));
         console.log("FUND_A=%s", address(d.fundA));
         console.log("FUND_B=%s", address(d.fundB));
@@ -151,10 +157,14 @@ contract Deploy is Script {
             settlementDelay: delay,
             window: window,
             maxAge: 96 hours,
-            volBps: 800,
-            creditBps: 150,
+            rollPeriod: delay,
+            volBps: 400,
+            creditBps: 120,
             recoveryBps: 4000,
+            fillBps: 10_000,
+            staleBpsPerDay: 10,
             exposureCapUsdc: cap,
+            gatedCapUsdc: cap / 2,
             symbol: symbol
         });
     }

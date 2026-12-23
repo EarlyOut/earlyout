@@ -3,31 +3,33 @@ pragma solidity ^0.8.24;
 
 import {Base} from "./Base.t.sol";
 import {Vault} from "../src/Vault.sol";
+import {QuoteTypes} from "../src/QuoteTypes.sol";
 
 contract VaultTest is Base {
-    function test_quoteIsBuyWithFourTerms() public {
+    function test_quoteIsBuyWithEveryTerm() public {
         uint256 id = depositA(1e18);
-        Vault.Quote memory q = vault.quote(id, 1e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.BUY));
+        QuoteTypes.Quote memory q = vault.quote(id, 1e18);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.BUY));
         assertEq(q.nav, NAV_A_18);
         assertEq(q.baseBps, 50);
-        assertEq(q.utilBps, 0);
-        assertEq(q.creditBps, 150);
-        // 90 days: 800 * sqrt(90/365) = 397 bps, give or take window rounding
-        assertGt(q.timeBps, 380);
-        assertLt(q.timeBps, 410);
-        uint256 spread = uint256(q.baseBps) + q.utilBps + q.timeBps + q.creditBps;
+        assertEq(q.utilBps, 2, "this sale alone uses 1.1% of the pool");
+        assertEq(q.staleBps, 0, "an hour old rounds to nothing");
+        assertEq(q.creditBps, 30);
+        // 90 days: 500 * 90/365 + 400 * sqrt(90/365) = 322 bps, give or take window rounding
+        assertApproxEqAbs(q.timeBps, 322, 3);
+        assertApproxEqAbs(q.expectedWait, 90 days, 1 days);
+        uint256 spread = uint256(q.baseBps) + q.utilBps + q.timeBps + q.creditBps + q.staleBps;
         assertEq(q.payout, valueOf(1e18) * (10_000 - spread) / 10_000);
         assertEq(q.capacityLeft, CAP_A);
     }
 
     function test_sellHappyPath() public {
         uint256 id = depositA(1e18);
-        Vault.Quote memory q = vault.quote(id, 1e18);
+        QuoteTypes.Quote memory q = vault.quote(id, 1e18);
         uint256 assetsBefore = vault.totalAssets();
 
         vm.expectEmit(true, true, false, true);
-        emit Vault.ClaimSold(id, holder, 1e18, q.payout, q.nav, q.baseBps, q.utilBps, q.timeBps, q.creditBps);
+        emit Vault.ClaimSold(id, holder, 1e18, q.payout, q.nav, q.baseBps, q.utilBps, q.timeBps, q.creditBps, q.staleBps);
         vm.prank(holder);
         uint256 payout = vault.sell(id, 1e18, q.payout, holder);
 
@@ -42,19 +44,20 @@ contract VaultTest is Base {
     function test_utilisationRaisesSpread() public {
         (, uint256 p1) = sellA(10e18);
         uint256 id2 = depositA(10e18);
-        Vault.Quote memory q = vault.quote(id2, 10e18);
+        QuoteTypes.Quote memory q = vault.quote(id2, 10e18);
         assertGt(q.utilBps, 0);
-        assertEq(q.utilBps, 300 * p1 / vault.totalAssets());
+        // the average of usage before the sale and after it
+        assertApproxEqAbs(q.utilBps, 300 * (2 * p1 + valueOf(10e18)) / 2 / vault.totalAssets(), 1);
     }
 
     function test_refuseOverCap() public {
         // 50 units is about 55,689 USDC of value, above the 50,000 cap
         uint256 id = depositA(50e18);
-        Vault.Quote memory q = vault.quote(id, 50e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.REFUSE));
+        QuoteTypes.Quote memory q = vault.quote(id, 50e18);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.REFUSE));
         assertEq(q.reason, "Over the fund cap");
         vm.prank(holder);
-        vm.expectRevert(abi.encodeWithSelector(Vault.NotBuyable.selector, Vault.Verdict.REFUSE, "Over the fund cap"));
+        vm.expectRevert(abi.encodeWithSelector(Vault.NotBuyable.selector, QuoteTypes.Verdict.REFUSE, "Over the fund cap"));
         vault.sell(id, 50e18, 0, holder);
     }
 
@@ -63,27 +66,27 @@ contract VaultTest is Base {
         vm.prank(lp);
         vault.withdraw(LP_DEPOSIT - 1_000e6, lp, lp);
         uint256 id = depositA(2e18);
-        Vault.Quote memory q = vault.quote(id, 2e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.REFUSE));
+        QuoteTypes.Quote memory q = vault.quote(id, 2e18);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.REFUSE));
         assertEq(q.reason, "Vault short of USDC");
     }
 
     function test_haltOnStaleNav() public {
         uint256 id = depositA(1e18);
         vm.warp(block.timestamp + 96 hours + 1);
-        Vault.Quote memory q = vault.quote(id, 1e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.HALT));
+        QuoteTypes.Quote memory q = vault.quote(id, 1e18);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.HALT));
         assertEq(q.reason, "NAV is stale");
         // a fresh report clears it
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 0);
-        assertEq(uint8(vault.quote(id, 1e18).verdict), uint8(Vault.Verdict.BUY));
+        assertEq(uint8(vault.quote(id, 1e18).verdict), uint8(QuoteTypes.Verdict.BUY));
     }
 
     function test_haltOnIssuerFailed() public {
         uint256 id = depositA(1e18);
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 1);
-        Vault.Quote memory q = vault.quote(id, 1e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.HALT));
+        QuoteTypes.Quote memory q = vault.quote(id, 1e18);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.HALT));
         assertEq(q.reason, "Issuer reports failure");
         vm.prank(holder);
         vm.expectRevert();
@@ -144,6 +147,7 @@ contract VaultTest is Base {
         // buyer pays NAV minus time and credit only, so more than the vault paid per unit
         assertGt(price, cost / 2);
         assertLt(price, valueOf(1e18));
+        uint256 half = vault.positionValue(id) / 2;
 
         vm.prank(buyer);
         vm.expectRevert(abi.encodeWithSelector(Vault.AboveMaxCost.selector, price, price - 1));
@@ -154,10 +158,10 @@ contract VaultTest is Base {
         uint256 paid = vault.buy(id, 1e18, price);
         assertEq(paid, price);
         assertEq(claims.balanceOf(buyer, id), 1e18);
-        (uint256 amt, uint256 c,,,,,,,) = vault.positions(id);
+        (uint256 amt, uint256 c,,,,,,,,,,) = vault.positions(id);
         assertEq(amt, 1e18);
-        assertEq(c, cost / 2);
-        assertEq(vault.totalAssets(), assetsBefore + price - cost / 2, "gain realised on sale");
+        assertApproxEqAbs(c, cost / 2, 1);
+        assertApproxEqAbs(vault.totalAssets(), assetsBefore + price - half, 1, "gain realised on sale");
     }
 
     function test_buyByNonAllowlistedReverts() public {
@@ -196,10 +200,10 @@ contract VaultTest is Base {
     }
 
     function test_quoteFundMatchesQuoteAfterDeposit() public {
-        Vault.Quote memory before = vault.quoteFund(address(fundA), 1e18);
+        QuoteTypes.Quote memory before = vault.quoteFund(address(fundA), 1e18);
         uint256 id = depositA(1e18);
-        Vault.Quote memory after_ = vault.quote(id, 1e18);
-        assertEq(uint8(before.verdict), uint8(Vault.Verdict.BUY));
+        QuoteTypes.Quote memory after_ = vault.quote(id, 1e18);
+        assertEq(uint8(before.verdict), uint8(QuoteTypes.Verdict.BUY));
         assertEq(before.payout, after_.payout);
         assertEq(before.timeBps, after_.timeBps);
         assertEq(wrapper.claimFund(id), address(fundA));

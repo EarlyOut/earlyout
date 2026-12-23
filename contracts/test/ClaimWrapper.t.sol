@@ -46,7 +46,7 @@ contract ClaimWrapperTest is Base {
         assertEq(collected, valueOf(4e18));
 
         vm.prank(buyer);
-        uint256 paid = wrapper.redeem(id, 1e18);
+        (uint256 paid,,) = wrapper.redeem(id, 1e18);
         assertEq(paid, collected / 4);
         assertEq(claims.balanceOf(buyer, id), 0);
 

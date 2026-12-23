@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Base} from "./Base.t.sol";
 import {Vault} from "../src/Vault.sol";
+import {QuoteTypes} from "../src/QuoteTypes.sol";
 
 /// @dev The demo, start to finish, on the 15-minute fund.
 contract EndToEndTest is Base {
@@ -19,7 +20,7 @@ contract EndToEndTest is Base {
         fundB.mint(holder, 100e18);
         vm.prank(holder);
         uint256 bigId = wrapper.deposit(address(fundB), 60e18);
-        assertEq(uint8(vault.quote(bigId, 60e18).verdict), uint8(Vault.Verdict.REFUSE));
+        assertEq(uint8(vault.quote(bigId, 60e18).verdict), uint8(QuoteTypes.Verdict.REFUSE));
 
         // 3. payout date passes, anyone settles, LP share price rises
         (, uint64 settleAt) = claims.meta(id);
@@ -48,7 +49,7 @@ contract EndToEndTest is Base {
         issuer.setFailed(true);
         pushNav(address(fundB), NAV_A, 8, uint64(block.timestamp), 1);
         uint256 nextId = depositHolderB(1e17);
-        assertEq(uint8(vault.quote(nextId, 1e17).verdict), uint8(Vault.Verdict.HALT));
+        assertEq(uint8(vault.quote(nextId, 1e17).verdict), uint8(QuoteTypes.Verdict.HALT));
         vault.markImpaired(address(fundB));
         assertLt(vault.sharePrice(), priceStart);
         assertEq(vault.totalAssets(), LP_DEPOSIT - payout + payout * 4000 / 10_000);

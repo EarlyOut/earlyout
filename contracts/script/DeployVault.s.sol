@@ -8,6 +8,7 @@ import {NavOracle} from "../src/NavOracle.sol";
 import {ClaimToken} from "../src/ClaimToken.sol";
 import {ClaimWrapper} from "../src/ClaimWrapper.sol";
 import {UsycSleeve} from "../src/UsycSleeve.sol";
+import {ClaimPricer} from "../src/ClaimPricer.sol";
 import {Vault} from "../src/Vault.sol";
 
 /// Redeploys only the Vault against the contracts in deployments/arc-testnet.json,
@@ -27,6 +28,7 @@ contract DeployVault is Script {
         ClaimToken claims = ClaimToken(vm.parseJsonAddress(json, ".ClaimToken"));
         ClaimWrapper wrapper = ClaimWrapper(vm.parseJsonAddress(json, ".ClaimWrapper"));
         UsycSleeve sleeve = UsycSleeve(vm.parseJsonAddress(json, ".UsycSleeve"));
+        ClaimPricer pricer = ClaimPricer(vm.parseJsonAddress(json, ".ClaimPricer"));
         address oldVault = vm.parseJsonAddress(json, ".Vault");
         uint256 seed = vm.envOr("VAULT_SEED_USDC", uint256(5)) * 1e6;
         uint16 protocolBps = uint16(vm.envOr("PROTOCOL_BPS", uint256(50)));
@@ -39,7 +41,7 @@ contract DeployVault is Script {
         require(sleeve.value() == 0, "sleeve not empty: run pullFromSleeve on the old vault first");
 
         vm.startBroadcast();
-        vault = new Vault(IERC20(USDC), registry, oracle, claims, wrapper);
+        vault = new Vault(IERC20(USDC), registry, oracle, claims, wrapper, pricer);
         vault.setProtocolFee(protocolBps);
         vault.setPerformanceFee(performanceBps);
         vault.setTreasury(treasury);

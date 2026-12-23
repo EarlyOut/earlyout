@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Base} from "./Base.t.sol";
 import {Vault} from "../src/Vault.sol";
+import {QuoteTypes} from "../src/QuoteTypes.sol";
 import {FundRegistry} from "../src/FundRegistry.sol";
 
 /// @dev Claims carried at a value that rises linearly from purchase to payout
@@ -117,7 +118,7 @@ contract VaultAccrualTest is Base {
         vault.setPerformanceFee(1000);
         vault.setTreasury(treasury);
         (uint256 id,) = sellA(10e18);
-        (, uint256 cost,,,,,,,) = vault.positions(id);
+        (, uint256 cost,,,,,,,,,,) = vault.positions(id);
         uint256 lpAtSale = vault.convertToAssets(vault.balanceOf(lp));
         uint256 feeBefore = usdc.balanceOf(treasury);
         vm.warp(_settleAt(id));
@@ -185,7 +186,7 @@ contract VaultAccrualTest is Base {
     // ------------------------------------------------------------ running totals
 
     function _folded(uint256 id) internal view returns (bool f) {
-        (,,,,,,, f,) = vault.positions(id);
+        (,,,,,,,, f,,,) = vault.positions(id);
     }
 
     function test_acredRealTermsHundredDays() public {
@@ -268,8 +269,8 @@ contract VaultAccrualTest is Base {
     }
 
     function test_dustSaleRefused() public view {
-        Vault.Quote memory q = vault.quoteFund(address(fundA), 1);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.REFUSE));
+        QuoteTypes.Quote memory q = vault.quoteFund(address(fundA), 1);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.REFUSE));
         assertEq(q.reason, "Amount too small");
     }
 

@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Base} from "./Base.t.sol";
 import {Vault} from "../src/Vault.sol";
+import {QuoteTypes} from "../src/QuoteTypes.sol";
 import {NavOracle} from "../src/NavOracle.sol";
 import {IssuerStub} from "../src/IssuerStub.sol";
 import {ClaimWrapper} from "../src/ClaimWrapper.sol";
@@ -36,8 +37,8 @@ contract ReviewFixesTest is Base {
     function test_vault_quoteDoesNotRevertOnSlightlyFutureNav() public {
         uint256 id = depositA(1e18);
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp) + 2 minutes, 0);
-        Vault.Quote memory q = vault.quote(id, 1e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.BUY));
+        QuoteTypes.Quote memory q = vault.quote(id, 1e18);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.BUY));
     }
 
     // ------------------------------------------------------------ NavOracle: workflow identity
@@ -106,7 +107,7 @@ contract ReviewFixesTest is Base {
         assertEq(issuer.pending(address(this), fundC, settleAt), 1e18, "redemption not consumed");
 
         pushNav(fundC, NAV_A, 8, uint64(block.timestamp), 0);
-        assertEq(issuer.settle(fundC, settleAt), valueOf(1e18));
+        assertEq(issuer.settle(fundC, settleAt).usdcPaid, valueOf(1e18));
     }
 
     function test_issuer_settleOnStaleNavRevertsThenRetries() public {

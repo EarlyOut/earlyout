@@ -20,7 +20,7 @@ contract IssuerStubTest is Base {
         vm.warp(settleAt);
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 0); // settlement needs a fresh NAV
         vm.prank(address(wrapper));
-        uint256 paid = issuer.settle(address(fundA), settleAt);
+        uint256 paid = issuer.settle(address(fundA), settleAt).usdcPaid;
         assertEq(paid, valueOf(1e18));
     }
 

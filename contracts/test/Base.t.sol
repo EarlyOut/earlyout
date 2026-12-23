@@ -10,6 +10,7 @@ import {IssuerStub} from "../src/IssuerStub.sol";
 import {ClaimToken} from "../src/ClaimToken.sol";
 import {ClaimWrapper} from "../src/ClaimWrapper.sol";
 import {Vault} from "../src/Vault.sol";
+import {ClaimPricer} from "../src/ClaimPricer.sol";
 
 /// @dev Full deployment with two funds: A pays in 90 days, B (demo window) in 15 minutes.
 abstract contract Base is Test {
@@ -21,6 +22,7 @@ abstract contract Base is Test {
     IssuerStub issuer;
     ClaimToken claims;
     ClaimWrapper wrapper;
+    ClaimPricer pricer;
     Vault vault;
 
     address forwarder = makeAddr("forwarder");
@@ -39,15 +41,17 @@ abstract contract Base is Test {
         vm.warp(1_762_400_000); // Nov 2026, so updatedAt arithmetic has room
 
         usdc = new MockUSDC();
-        registry = new FundRegistry(50, 300);
+        registry = new FundRegistry(50, 300, 500);
         oracle = new NavOracle(forwarder);
         issuer = new IssuerStub(usdc, registry, oracle);
         claims = new ClaimToken();
         wrapper = new ClaimWrapper(usdc, registry, issuer, claims);
-        vault = new Vault(usdc, registry, oracle, claims, wrapper);
+        pricer = new ClaimPricer(registry, oracle);
+        vault = new Vault(usdc, registry, oracle, claims, wrapper, pricer);
 
         claims.setWrapper(address(wrapper));
         wrapper.setVault(address(vault));
+        registry.setReporter(address(wrapper));
 
         fundA = new FundToken("Apollo Diversified Credit (stand-in)", "ACRED");
         fundB = new FundToken("ACRED demo window", "ACRED-15m");
@@ -96,10 +100,14 @@ abstract contract Base is Test {
             settlementDelay: delay,
             window: window,
             maxAge: maxAge,
-            volBps: 800,
-            creditBps: 150,
+            rollPeriod: delay,
+            volBps: 400,
+            creditBps: 120,
             recoveryBps: 4000,
+            fillBps: 10_000,
+            staleBpsPerDay: 10,
             exposureCapUsdc: cap,
+            gatedCapUsdc: cap / 2,
             symbol: symbol
         });
     }
@@ -124,6 +132,21 @@ abstract contract Base is Test {
         id = depositA(units);
         vm.prank(holder);
         payout = vault.sell(id, units, 0, holder);
+    }
+
+    /// @dev The fund really pays `bps` per round. The registry only learns when a round is collected.
+    function gate(address fund, uint16 bps) internal {
+        issuer.setFill(fund, bps);
+    }
+
+    function dueOf(uint256 id) internal view returns (uint64 s) {
+        (, s) = claims.meta(id);
+    }
+
+    /// @dev Move to a claim's payout date with a fresh NAV.
+    function toPayout(uint256 id, uint256 nav8) internal {
+        vm.warp(dueOf(id));
+        pushNav(wrapper.claimFund(id), nav8, 8, uint64(block.timestamp), 0);
     }
 
     function valueOf(uint256 units) internal pure returns (uint256) {

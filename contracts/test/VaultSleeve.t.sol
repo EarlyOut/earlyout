@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Base} from "./Base.t.sol";
 import {Vault} from "../src/Vault.sol";
+import {QuoteTypes} from "../src/QuoteTypes.sol";
 import {UsycSleeve} from "../src/UsycSleeve.sol";
 import {MockUsyc, MockTeller} from "./mocks/UsycMocks.sol";
 
@@ -47,8 +48,8 @@ contract VaultSleeveTest is Base {
 
     function test_quoteCountsSleeveCash() public {
         vault.sweepToSleeve(99_000e6); // 1,000 idle, a 10 unit claim pays about 10,900
-        Vault.Quote memory q = vault.quoteFund(address(fundA), 10e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.BUY));
+        QuoteTypes.Quote memory q = vault.quoteFund(address(fundA), 10e18);
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.BUY));
     }
 
     function test_sellPullsShortfallFromSleeve() public {

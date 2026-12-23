@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Base} from "./Base.t.sol";
 import {Vault} from "../src/Vault.sol";
+import {QuoteTypes} from "../src/QuoteTypes.sol";
 import {Vm} from "forge-std/Vm.sol";
 
 contract VaultFeesTest is Base {
@@ -60,13 +61,13 @@ contract VaultFeesTest is Base {
     // ------------------------------------------------------------ sale fee
 
     function _pos(uint256 id) internal view returns (uint256 cost, uint256 value0, uint256 target, uint256 grossTarget) {
-        (, cost, value0, target,,,,, grossTarget) = vault.positions(id);
+        (, cost, value0, target,, grossTarget,,,,,,) = vault.positions(id);
     }
 
     function test_quoteShowsFifthTerm() public {
         _feesOn();
         uint256 id = depositA(10e18);
-        Vault.Quote memory q = vault.quote(id, 10e18);
+        QuoteTypes.Quote memory q = vault.quote(id, 10e18);
         uint256 value = valueOf(10e18);
         uint256 spread = uint256(q.baseBps) + q.utilBps + q.timeBps + q.creditBps + q.protocolBps;
         assertEq(q.protocolBps, 50);
@@ -78,14 +79,14 @@ contract VaultFeesTest is Base {
         uint256 id = depositA(10e18);
         uint256 without = vault.quote(id, 10e18).payout;
         _feesOn();
-        Vault.Quote memory q = vault.quote(id, 10e18);
+        QuoteTypes.Quote memory q = vault.quote(id, 10e18);
         assertApproxEqAbs(without - q.payout, q.saleFee, 1, "the seller gets the fee less");
     }
 
     function test_sellPaysTreasuryAndBooksCost() public {
         _feesOn();
         uint256 id = depositA(10e18);
-        Vault.Quote memory q = vault.quote(id, 10e18);
+        QuoteTypes.Quote memory q = vault.quote(id, 10e18);
         vm.prank(holder);
         uint256 paid = vault.sell(id, 10e18, 0, holder);
         assertEq(paid, q.payout);
@@ -120,21 +121,25 @@ contract VaultFeesTest is Base {
     function test_capCheckIncludesSaleFee() public {
         _feesOn();
         uint256 id = depositA(10e18);
-        Vault.Quote memory q = vault.quote(id, 10e18);
+        QuoteTypes.Quote memory q = vault.quote(id, 10e18);
         registry.setTerms(address(fundA), _terms("ACRED", 90 days, 1 days, 96 hours, q.payout + q.saleFee - 1));
         q = vault.quote(id, 10e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.REFUSE));
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.REFUSE));
         assertEq(q.reason, "Over the fund cap");
     }
 
     function test_quoteRefusesWhenCashCoversPayoutButNotFee() public {
         _feesOn();
         uint256 id = depositA(10e18);
-        Vault.Quote memory q = vault.quote(id, 10e18);
+        // Leave less than the claim is worth, so usage is at its cap and the price stops moving with cash.
         vm.prank(lp);
-        vault.withdraw(LP_DEPOSIT - (q.payout + q.saleFee - 1), lp, lp);
+        vault.withdraw(LP_DEPOSIT - valueOf(10e18), lp, lp);
+        QuoteTypes.Quote memory q = vault.quote(id, 10e18);
+        uint256 spare = vault.idleUsdc() - (q.payout + q.saleFee - 1);
+        vm.prank(lp);
+        vault.withdraw(spare, lp, lp);
         q = vault.quote(id, 10e18);
-        assertEq(uint8(q.verdict), uint8(Vault.Verdict.REFUSE));
+        assertEq(uint8(q.verdict), uint8(QuoteTypes.Verdict.REFUSE));
         assertEq(q.reason, "Vault short of USDC");
     }
 
@@ -238,12 +243,12 @@ contract VaultFeesTest is Base {
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 0);
         vm.prank(buyer);
         vault.buy(id, 1e18, type(uint256).max);
-        (uint256 cost,, uint256 target, uint256 g1) = _pos(id);
+        (uint256 cost,,, uint256 g1) = _pos(id);
         assertApproxEqAbs(g1, g0 / 2, 1);
         _toPayout(id, NAV_A);
         uint256 t0 = usdc.balanceOf(treasury);
         uint256 received = vault.settle(id);
-        assertApproxEqAbs(usdc.balanceOf(treasury) - t0, vault.performanceFee(cost, target, g1, received), 1);
+        assertApproxEqAbs(usdc.balanceOf(treasury) - t0, vault.performanceFee(cost, received, 1000), 1);
         assertApproxEqAbs(usdc.balanceOf(treasury) - t0, (received - cost) * 1000 / 10_000, 1);
     }
 }
