@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("Screens", () => {
   test("positions show totals", async ({ page }) => {

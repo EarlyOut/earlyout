@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { PUBLIC_ROUTES } from "../src/lib/site";
 
 const ROUTES = [...PUBLIC_ROUTES, "/missing-page"];

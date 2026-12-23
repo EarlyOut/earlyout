@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 const hero = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Live quote" });
 

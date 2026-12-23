@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 test.describe("Sell", () => {
   test("shows a verdict before anything moves, then sells", async ({ page }) => {

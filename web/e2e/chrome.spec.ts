@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { APP_NAV } from "../src/components/app/nav";
 import { COPY } from "../src/lib/copy";
 
