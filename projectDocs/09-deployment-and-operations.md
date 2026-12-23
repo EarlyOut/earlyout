@@ -68,7 +68,7 @@ The web app must be released together with the contracts, because each version r
    ```
 3. Run it again with `--broadcast` and the owner's key. Optional settings: `PROTOCOL_BPS` (50), `PERFORMANCE_BPS` (1000), `TREASURY` (the signer), `EXPOSURE_CAP_USDC` (20).
 4. Check `deployments/arc-testnet.next.json`. Its `block` must not be later than the first new transaction. Then move it over `arc-testnet.json`.
-5. Fund the new IssuerStub and seed the new vault. The script moves no USDC, because forge cannot simulate Arc's USDC. USDC left in the old IssuerStub stays there to pay old claims, since the stub has no withdraw function.
+5. Approve the existing demo wallets on the new ClaimToken with `setAllowlisted(<wallet>, true)`. The script approves only the owner, the wrapper and the vault, and a wallet that is not approved cannot sell. Fund the new IssuerStub and seed the new vault. The script moves no USDC, because forge cannot simulate Arc's USDC. USDC left in the old IssuerStub stays there to pay old claims, since the stub has no withdraw function.
 6. Run `pnpm sync-addresses` in `web/`, update the six `NEXT_PUBLIC_*` addresses and `ARC_DEPLOY_BLOCK` in Vercel, and deploy the web app.
 7. Check a quote, a small ACREDd sale and its settlement 15 to 20 minutes later. Then update the addresses in these docs and the README.
 
