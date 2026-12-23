@@ -6,7 +6,8 @@ import {Base} from "./Base.t.sol";
 /// @dev Random sequences of sales, buys, NAV moves, gates, late marks and
 ///      settlements. After every step the vault's running totals must equal a
 ///      count of its claims one by one, and the wrapper must be able to pay
-///      everyone it owes.
+///      everyone it owes. Exits must be closed exactly while some claim can be
+///      marked down and has not been.
 contract VaultRandomTest is Base {
     uint256[] ids;
     mapping(uint256 => bool) known;
@@ -93,13 +94,16 @@ contract VaultRandomTest is Base {
         uint256 cost;
         uint256 late;
         uint256 owed;
+        bool unmarked;
         for (uint256 i; i < ids.length; ++i) {
             uint256 id = ids[i];
-            (uint256 a, uint256 c,,,,,,,,, uint8 stage,) = vault.positions(id);
+            (uint256 a, uint256 c,,,,,,,,, uint8 stage, uint64 markedAt) = vault.positions(id);
             assertEq(claims.balanceOf(address(vault), id), a, "claims held");
             value += vault.positionValue(id);
             cost += c;
             if (stage == 1 || stage == 2) ++late;
+            if (a > 0 && stage == 0 && block.timestamp > dueOf(id) + 3 days) unmarked = true;
+            if (stage == 1 && block.timestamp > markedAt + 30 days) unmarked = true;
             uint256 supply = claims.totalSupply(id) + wrapper.unmintedRolled(id);
             if (wrapper.isCollected(id)) {
                 owed += wrapper.collected(id).usdc * claims.totalSupply(id) / wrapper.collected(id).supplyAtCollect;
@@ -110,6 +114,7 @@ contract VaultRandomTest is Base {
         assertEq(vault.fundCost(address(fundA)), cost, "cost");
         assertEq(vault.deployedUsdc(), cost, "deployed");
         assertEq(vault.lateCount(address(fundA)), late, "late");
+        assertEq(vault.maxWithdraw(lp) == 0, unmarked, "exits are closed exactly while a claim can be marked");
         assertGe(usdc.balanceOf(address(wrapper)), owed, "wrapper can pay");
         uint256 expected = cost == 0 ? 0 : pricer.afterGate(address(fundA), value, cost);
         assertApproxEqAbs(vault.totalAssets(), vault.idleUsdc() + expected, 2 + ids.length, "assets");

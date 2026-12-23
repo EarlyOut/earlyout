@@ -67,6 +67,8 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     mapping(uint256 => Position) public positions;
     mapping(address => uint256) public fundCost; // USDC deployed per fund, at cost
     mapping(address => bool) public impaired;
+    /// @notice Impaired funds the owner no longer expects to pay, so they do not hold deposits closed.
+    mapping(address => bool) public writtenOff;
     /// @dev Per fund: unmatured value at time t is (accBase + accRate * t) / 1e18.
     mapping(address => int256) public accBase;
     mapping(address => uint256) public accRate;
@@ -77,6 +79,11 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     mapping(address => uint256) public queueHead;
     mapping(uint256 => bool) private _queued;
     mapping(uint256 => uint64) private _due;
+    /// @dev Per fund: claims dropped to cost, in the order they were.
+    mapping(address => uint256[]) private _marks;
+    /// @dev Per fund: entries before these in _queue and _marks can no longer be marked down.
+    mapping(address => uint256) private _queueSeen;
+    mapping(address => uint256) private _marksSeen;
     /// @notice Per fund: claims marked late and neither paid nor written off. Deposits pause above zero.
     mapping(address => uint256) public lateCount;
     uint256 public deployedUsdc;
@@ -115,6 +122,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     event PricerSet(address indexed pricer);
     event FundImpaired(address indexed fund);
     event FundRecovered(address indexed fund);
+    event FundWrittenOff(address indexed fund);
     event SleeveSet(address indexed sleeve);
     event ProtocolFeeSet(uint16 bps);
     event PerformanceFeeSet(uint16 bps);
@@ -162,7 +170,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     // ---------------------------------------------------------------- pricing
 
     function quote(uint256 claimId, uint256 amount) public view returns (Quote memory q) {
-        (address fund, uint64 settleAt) = claims.meta(claimId);
+        (address fund, uint64 settleAt) = _meta(claimId);
         if (fund == address(0)) revert UnknownClaim(claimId);
         return _quote(fund, settleAt, amount);
     }
@@ -196,7 +204,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     ///         time and credit terms, and never less than leaves liquidity
     ///         providers with the value they carry it at, after Earlyout's fee.
     function buyPrice(uint256 claimId, uint256 amount) public view returns (uint256 price) {
-        (address fund, uint64 settleAt) = claims.meta(claimId);
+        (address fund, uint64 settleAt) = _meta(claimId);
         if (fund == address(0)) revert UnknownClaim(claimId);
         price = pricer.buyValue(fund, settleAt, amount);
         Position storage p = positions[claimId];
@@ -237,7 +245,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     /// @dev Both the payout and the sale fee left liquidity providers' cash, so
     ///      both are cost (`paid`).
     function _bookSale(uint256 claimId, uint256 amount, uint256 paid, uint256 gross) private {
-        (address fund, uint64 settleAt) = claims.meta(claimId);
+        (address fund, uint64 settleAt) = _meta(claimId);
         uint256 value = _netTarget(gross, paid, performanceBps);
         _book(fund, claimId, settleAt, Lot(amount, paid, gross, pricer.bookValue(fund, paid, value), performanceBps));
         fundCost[fund] += paid;
@@ -263,8 +271,8 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         bool due = block.timestamp >= settleAt;
         if (p.amount == 0) {
             p.settleAt = settleAt;
-            if (due) p.folded = true;
-            else if (!_queued[claimId]) _enqueue(fund, claimId, settleAt);
+            p.folded = due;
+            if (!_queued[claimId]) _enqueue(fund, claimId, settleAt);
         } else if (due) {
             _mature(fund, p);
         } else {
@@ -293,6 +301,10 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         }
     }
 
+    function _meta(uint256 claimId) private view returns (address fund, uint64 settleAt) {
+        return claims.meta(claimId);
+    }
+
     function _netTarget(uint256 gross, uint256 cost, uint16 feeShareBps) private pure returns (uint256) {
         return gross - performanceFee(cost, gross, feeShareBps);
     }
@@ -301,7 +313,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         if (amount == 0) revert ZeroAmount();
         Position storage p = positions[claimId];
         if (p.amount < amount) revert NotHeld(claimId, p.amount);
-        (address fund, uint64 settleAt) = claims.meta(claimId);
+        (address fund, uint64 settleAt) = _meta(claimId);
         if (block.timestamp >= settleAt) revert AlreadyDue(settleAt);
         Quote memory q = quote(claimId, amount);
         if (q.verdict == Verdict.HALT) revert NotBuyable(q.verdict, q.reason);
@@ -341,7 +353,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         Position storage p = positions[claimId];
         uint256 amount = p.amount;
         if (amount == 0) revert NotHeld(claimId, 0);
-        (address fund, uint64 settleAt) = claims.meta(claimId);
+        (address fund, uint64 settleAt) = _meta(claimId);
         if (block.timestamp < settleAt) revert NotDue(settleAt);
 
         if (!wrapper.isCollected(claimId)) wrapper.collect(claimId);
@@ -403,7 +415,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     function markOverdue(uint256 claimId) external nonReentrant {
         Position storage p = positions[claimId];
         if (p.amount == 0) revert NotHeld(claimId, 0);
-        (address fund,) = claims.meta(claimId);
+        (address fund,) = _meta(claimId);
         uint8 stage = p.lateStage;
         uint256 from = stage == 0 ? uint256(p.settleAt) + LATE_GRACE : uint256(p.markedAt) + LATE_RECOVERY;
         // An impaired fund is already written down.
@@ -422,6 +434,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         p.value0 = mark;
         p.lateStage = stage;
         p.markedAt = uint64(block.timestamp);
+        if (stage == LATE_AT_COST) _marks[fund].push(claimId);
         emit ClaimMarkedLate(claimId, stage, mark);
     }
 
@@ -431,7 +444,7 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         Position storage p = positions[claimId];
         if (p.lateStage != LATE_AT_RECOVERY) revert NotAtRecovery(claimId);
         p.lateStage = LATE_WRITTEN_OFF;
-        (address fund,) = claims.meta(claimId);
+        (address fund,) = _meta(claimId);
         --lateCount[fund];
         emit ClaimWrittenOff(claimId);
     }
@@ -440,11 +453,15 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         return stage == LATE_AT_COST || stage == LATE_AT_RECOVERY;
     }
 
+    function _failed(address fund) private view returns (bool) {
+        (,, uint8 status) = oracle.getNav(fund);
+        return status == oracle.STATUS_FAILED();
+    }
+
     /// @notice Once the oracle reports the issuer failed, write the fund's
     ///         claims down to recoveryBps of cost. One transaction, every LP.
     function markImpaired(address fund) external {
-        (,, uint8 status) = oracle.getNav(fund);
-        if (status != oracle.STATUS_FAILED()) revert IssuerNotFailed(fund);
+        if (!_failed(fund)) revert IssuerNotFailed(fund);
         impaired[fund] = true;
         emit FundImpaired(fund);
     }
@@ -452,10 +469,18 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     /// @notice Owner may lift a writedown once the oracle reports the issuer is back.
     function clearImpaired(address fund) external onlyOwner {
         if (!impaired[fund]) revert NotImpaired(fund);
-        (,, uint8 status) = oracle.getNav(fund);
-        if (status == oracle.STATUS_FAILED()) revert IssuerStillFailed(fund);
+        if (_failed(fund)) revert IssuerStillFailed(fund);
         impaired[fund] = false;
+        writtenOff[fund] = false;
         emit FundRecovered(fund);
+    }
+
+    /// @notice Accept that an impaired fund may never pay, so it no longer holds
+    ///         deposits closed. Ends when the write-down is lifted.
+    function writeOffFund(address fund) external onlyOwner {
+        if (!impaired[fund]) revert NotImpaired(fund);
+        writtenOff[fund] = true;
+        emit FundWrittenOff(fund);
     }
 
     // ---------------------------------------------------------------- accounting
@@ -490,6 +515,32 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
             ++h;
         }
         queueHead[fund] = h;
+        (_queueSeen[fund], _marksSeen[fund],) = _nextMarkable(fund, maxSteps);
+    }
+
+    /// @dev Looks for a claim markOverdue would mark down (or settle) now. Both
+    ///      lists run in time order, so it stops at the first claim that is not
+    ///      late enough yet. It steps over at most `maxSteps` entries of each that
+    ///      are done with, and returns how far it got, so _fold never repeats them.
+    function _nextMarkable(address fund, uint256 maxSteps) private view returns (uint256 i, uint256 j, bool found) {
+        uint256[] storage q = _queue[fund];
+        i = _queueSeen[fund];
+        uint256 end = Math.min(Math.saturatingAdd(i, maxSteps), q.length);
+        for (; i < end && block.timestamp > uint256(_due[q[i]]) + LATE_GRACE; ++i) {
+            Position storage p = positions[q[i]];
+            if (p.amount != 0 && p.lateStage == 0) {
+                found = true;
+                break;
+            }
+        }
+        uint256[] storage m = _marks[fund];
+        j = _marksSeen[fund];
+        end = Math.min(Math.saturatingAdd(j, maxSteps), m.length);
+        for (; j < end; ++j) {
+            // Paid claims are gone and never marked again: a claim is paid only once its round is collected.
+            Position storage p = positions[m[j]];
+            if (p.lateStage == LATE_AT_COST) return (i, j, found || block.timestamp > uint256(p.markedAt) + LATE_RECOVERY);
+        }
     }
 
     /// @dev Moves a position that reached its payout date from its line into maturedValue.
@@ -509,13 +560,14 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
     }
 
     /// @dev Appends the id and moves it back past any later payout date, so
-    ///      the queue stays ordered if a fund's terms change.
+    ///      the queue stays ordered if a fund's terms change, or a part rolls into
+    ///      a round that is already due.
     function _enqueue(address fund, uint256 claimId, uint64 settleAt) private {
         uint256[] storage q = _queue[fund];
         _due[claimId] = settleAt;
         _queued[claimId] = true;
         q.push(claimId);
-        uint256 head = queueHead[fund];
+        uint256 head = _queueSeen[fund];
         for (uint256 i = q.length - 1; i > head && _due[q[i - 1]] > settleAt; --i) {
             (q[i - 1], q[i]) = (q[i], q[i - 1]);
         }
@@ -661,25 +713,29 @@ contract Vault is ERC4626, ERC1155Holder, Ownable, ReentrancyGuard, QuoteTypes {
         super._withdraw(caller, receiver, owner_, assets, shares);
     }
 
-    /// @dev LP flows are paused while the vault's impairment flags disagree with the
-    ///      oracle, a claim is late, or payouts are gated, for a fund the vault has
-    ///      money in, so nobody can trade against a share price that is about to move.
-    ///      0 = open. 1 = oracle says the issuer recovered but the writedown is not
-    ///      cleared yet, a claim is marked late, or a gate marks claims down: entries
-    ///      paused (a deposit now would buy the writedown cheap, and settling lifts it).
-    ///      2 = oracle says the issuer failed but markImpaired has not run: entries and
-    ///      exits paused (an exit now would leave the loss with the remaining LPs).
-    ///      markImpaired is permissionless, so state 2 ends with one call.
+    /// @dev LP flows are paused while the share price is about to move for a fund
+    ///      the vault has money in, so nobody can trade against it.
+    ///      0 = open. 1 = entries paused: the fund is impaired and not written off,
+    ///      or was and the oracle says it recovered; a claim is marked late; or a
+    ///      gate marks claims down (a deposit now would buy the writedown cheap).
+    ///      2 = entries and exits paused: the oracle says the issuer failed but
+    ///      markImpaired has not run, or a claim can be marked late (or down again)
+    ///      and has not been (an exit now would leave the loss with the remaining
+    ///      LPs). markImpaired and markOverdue are permissionless, and settling
+    ///      works as well, so state 2 never waits for the owner.
     function _lpLock() internal view returns (uint8 lock) {
         uint256 n = registry.fundCount();
-        uint8 failedStatus = oracle.STATUS_FAILED();
         for (uint256 i; i < n; ++i) {
             address fund = registry.fundAt(i);
             if (fundCost[fund] == 0) continue;
-            (,, uint8 status) = oracle.getNav(fund);
-            bool failed = status == failedStatus;
-            if (failed && !impaired[fund]) return 2;
-            if (impaired[fund] ? !failed : lateCount[fund] > 0 || pricer.haircut(fund) > 0) lock = 1;
+            bool failed = _failed(fund);
+            if (impaired[fund]) {
+                if (!failed || !writtenOff[fund]) lock = 1;
+                continue;
+            }
+            (,, bool markable) = _nextMarkable(fund, type(uint256).max);
+            if (failed || markable) return 2;
+            if (lateCount[fund] > 0 || pricer.haircut(fund) > 0) lock = 1;
         }
     }
 

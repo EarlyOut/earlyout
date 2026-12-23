@@ -6,6 +6,8 @@ import {Vault} from "../src/Vault.sol";
 import {ClaimPricer} from "../src/ClaimPricer.sol";
 import {QuoteTypes} from "../src/QuoteTypes.sol";
 import {MockUSDC} from "./mocks/MockUSDC.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {ERC4626} from "@openzeppelin/contracts/token/ERC20/extensions/ERC4626.sol";
 import {ERC1155Holder} from "@openzeppelin/contracts/token/ERC1155/utils/ERC1155Holder.sol";
 
 /// @dev Joins the pool, buys a claim, and leaves the pool from inside the claim's transfer.
@@ -393,17 +395,178 @@ contract VaultGatesTest is Base {
         assertGt(vault.totalAssets(), before);
     }
 
-    function test_impairedFundDoesNotHoldDepositsClosed() public {
+    /// A deposit at the written-down price would share a recovery it never funded.
+    function test_impairedFundHoldsDepositsClosedUntilWrittenOff() public {
         (uint256 id,) = sellA(10e18);
         gate(address(fundA), 0);
         _overdue(id);
         vault.markOverdue(id);
+        vm.expectRevert(abi.encodeWithSelector(Vault.NotImpaired.selector, address(fundA)));
+        vault.writeOffFund(address(fundA));
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 1);
         vault.markImpaired(address(fundA));
-        assertGt(vault.maxDeposit(lp), 0);
+        assertEq(vault.maxDeposit(lp), 0);
+        assertEq(vault.maxMint(lp), 0);
+        assertGt(vault.maxWithdraw(lp), 0, "exits stay open");
         vm.warp(block.timestamp + 31 days);
         vm.expectRevert(abi.encodeWithSelector(Vault.NotOverdue.selector, id));
         vault.markOverdue(id);
+        assertGt(vault.maxWithdraw(lp), 0, "a claim that cannot be marked locks nobody in");
+
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, stranger));
+        vault.writeOffFund(address(fundA));
+        uint256 before = vault.totalAssets();
+        vault.writeOffFund(address(fundA));
+        assertEq(vault.totalAssets(), before);
+        assertGt(vault.maxDeposit(lp), 0);
+    }
+
+    /// Writing a fund off does not let deposits in ahead of its recovery, and does not outlive it.
+    function test_writtenOffFundThatRecoversPausesDepositsAgain() public {
+        sellA(10e18);
+        pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 1);
+        vault.markImpaired(address(fundA));
+        vault.writeOffFund(address(fundA));
+        pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 0);
+        assertEq(vault.maxDeposit(lp), 0, "recovered, write-down not lifted yet");
+        vault.clearImpaired(address(fundA));
+        assertGt(vault.maxDeposit(lp), 0);
+
+        pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 1);
+        vault.markImpaired(address(fundA));
+        assertEq(vault.maxDeposit(lp), 0, "a second failure starts afresh");
+    }
+
+    // ------------------------------------------------------------ leaving before a markdown
+
+    function _assertExits(bool open) internal view {
+        assertEq(vault.maxWithdraw(lp) > 0, open);
+        assertEq(vault.maxRedeem(lp) > 0, open);
+        if (!open) assertEq(vault.maxDeposit(lp), 0);
+    }
+
+    /// An LP used to withdraw at full value and then mark the claim, leaving the loss to the others.
+    function test_noExitWhileAClaimCanBeMarkedLate() public {
+        (uint256 id,) = sellA(10e18);
+        gate(address(fundA), 0);
+        vm.warp(dueOf(id) + 3 days);
+        _assertExits(true);
+        _overdue(id);
+        _assertExits(false);
+        vm.prank(lp);
+        vm.expectRevert(abi.encodeWithSelector(ERC4626.ERC4626ExceededMaxWithdraw.selector, lp, 1e6, 0));
+        vault.withdraw(1e6, lp, lp);
+        vm.prank(stranger);
+        vault.markOverdue(id);
+        _assertOnlyExitsOpen();
+
+        uint256 marked = block.timestamp;
+        vm.warp(marked + 30 days);
+        _assertOnlyExitsOpen();
+        vm.warp(marked + 30 days + 1);
+        _assertExits(false);
+        vm.prank(stranger);
+        vault.markOverdue(id);
+        _assertOnlyExitsOpen();
+        vm.warp(block.timestamp + 365 days);
+        _assertOnlyExitsOpen();
+    }
+
+    function _assertOnlyExitsOpen() internal view {
+        assertGt(vault.maxWithdraw(lp), 0);
+        assertEq(vault.maxDeposit(lp), 0, "still late");
+    }
+
+    function test_settlingAnOverdueClaimReopensExits() public {
+        (uint256 id,) = sellA(10e18);
+        _overdue(id);
+        _assertExits(false);
+        vault.settle(id);
+        _assertExits(true);
+    }
+
+    /// Claims marked in another order than they fell due, one of them in another fund.
+    function test_exitsStayClosedUntilEveryOverdueClaimIsMarked() public {
+        (uint256 a,) = sellA(1e18);
+        vm.warp(block.timestamp + 1 days);
+        (uint256 b,) = sellA(1e18);
+        vm.warp(dueOf(b) - 1 hours);
+        pushNav(address(fundB), NAV_A, 8, uint64(block.timestamp), 0);
+        vm.startPrank(holder);
+        uint256 c = wrapper.deposit(address(fundB), 1e18);
+        vault.sell(c, 1e18, 0, holder);
+        vm.stopPrank();
+        gate(address(fundA), 0);
+        gate(address(fundB), 0);
+        _overdue(b);
+        vault.markOverdue(b);
+        _assertExits(false);
+        vault.markOverdue(c);
+        _assertExits(false);
+        vault.markOverdue(a);
+        _assertOnlyExitsOpen();
+
+        // a day later a new round of marks opens for all three
+        vm.warp(block.timestamp + 30 days + 1);
+        vault.markOverdue(a);
+        vault.markOverdue(c);
+        _assertExits(false);
+        vault.markOverdue(b);
+        _assertOnlyExitsOpen();
+    }
+
+    /// A part can roll into a round that is itself long past. It must be found at
+    /// once, ahead of a claim that fell due after it and is not late enough yet.
+    function test_partRolledIntoAnOverdueRoundClosesExits() public {
+        (uint256 id,) = sellA(10e18);
+        gate(address(fundA), 5000);
+        toPayout(id, NAV_A);
+        wrapper.collect(id);
+        uint256 id2 = _next(id);
+        vm.warp(block.timestamp + 1 days);
+        (uint256 later,) = _sellFresh();
+        assertGt(dueOf(later), wrapper.collected(id).nextSettleAt);
+
+        gate(address(fundA), 0);
+        vm.warp(wrapper.collected(id).nextSettleAt + 3 days + 1);
+        pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 0);
+        vault.settle(id);
+        assertGt(_pos(id2).amount, 0);
+        _assertExits(false);
+        vault.markOverdue(id2);
+        _assertOnlyExitsOpen();
+    }
+
+    /// Settled claims are stepped over once, so old ones never add to the cost of an exit.
+    function test_exitCostDoesNotGrowWithSettledClaims() public {
+        uint256 first = _exitCost();
+        for (uint256 i; i < 40; ++i) {
+            (uint256 id,) = _sellFresh();
+            toPayout(id, NAV_A);
+            vault.settle(id);
+        }
+        assertApproxEqRel(_exitCost(), first, 0.02e18);
+    }
+
+    /// @dev Gas to ask how much an LP can take out while one new claim is unpaid, then marked.
+    function _exitCost() internal returns (uint256 gas) {
+        (uint256 id,) = _sellFresh();
+        gate(address(fundA), 0);
+        _overdue(id);
+        vault.fold(address(fundA), 64);
+        vault.markOverdue(id);
+        vm.cool(address(vault));
+        gas = gasleft();
+        assertGt(vault.maxWithdraw(lp), 0);
+        gas -= gasleft();
+        gate(address(fundA), 10_000);
+        vault.settle(id);
+    }
+
+    function _sellFresh() internal returns (uint256 id, uint256 payout) {
+        pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 0);
+        return sellA(1e18);
     }
 
     function test_markingLateCannotRaiseTheValue() public {

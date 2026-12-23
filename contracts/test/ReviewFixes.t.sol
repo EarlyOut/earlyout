@@ -188,7 +188,7 @@ contract ReviewFixesTest is Base {
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 1);
         vault.markImpaired(address(fundA));
         assertGt(vault.maxWithdraw(lp), 0);
-        assertGt(vault.maxDeposit(lp), 0);
+        assertEq(vault.maxDeposit(lp), 0, "a deposit now would buy a later recovery cheap");
 
         // issuer recovers: a new LP must not be able to buy in at the written-down price
         pushNav(address(fundA), NAV_A, 8, uint64(block.timestamp), 0);
