@@ -1,6 +1,6 @@
 # 07. Web app
 
-`web/` is a Next.js 16.4.5 app (App Router, React 19.3, Tailwind CSS v4, wagmi 3 and viem 2, TanStack Query 5, `motion`, `lucide-react`). It holds three things:
+`web/` is a Next.js 16.5.3 app (App Router, React 19.3, Tailwind CSS v4, wagmi 3 and viem 2, TanStack Query 5, `motion`, `lucide-react`). It holds three things:
 
 - the marketing site, route group `src/app/(site)`;
 - the app screens, route group `src/app/(app)`;
