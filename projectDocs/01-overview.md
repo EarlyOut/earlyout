@@ -15,7 +15,7 @@ Earlyout sells that wait. A holder files the redemption as usual, but instead of
 | Platform, distributor or issuer | Brings eligibility: real fund tokens only move between KYC-approved wallets and the platform controls that list. Earlyout brings the liquidity, the price and a public book | `/platforms` (site), the HTTP API, the Book |
 | Anyone | Reads the public book of open claims, verifies prices against Chainlink and Arc | `/book`, `GET /api/book` |
 
-The original spec named distributors and issuers as the customer; the redesign spec (see [11-roadmap.md](11-roadmap.md)) treats all three audiences as first-class.
+The original spec named distributors and issuers as the customer; the site and app now treat all three audiences as first-class.
 
 ## How a sale works, end to end
 
@@ -57,9 +57,9 @@ The app only offers the four funds with a real wait (`isScheduled` in `web/src/l
 
 - **Testnet only.** Arc testnet, chain 5042002. Test USDC. Nothing is on mainnet.
 - Live at https://earlyout.app, deployed from the `main` branch.
-- Contracts were reviewed, tested (63 tests) and deployed through Arc Studio on 6 November 2026. One High finding (LP gain sniping) is open and accepted for the testnet demo. See [10-security.md](10-security.md).
+- The first contracts were reviewed, tested (63 tests) and deployed through Arc Studio on 6 November 2026. Its one High finding (LP gain sniping) was fixed on 20 November. The contracts live now were deployed from the ops wallet on 23 December 2026, except NavOracle and the fund tokens (Studio, November) and UsycSleeve (ops wallet, 20 November). Studio's review does not cover the features added since, and there has been no independent audit. See [10-security.md](10-security.md).
 - NAV delivery is centralised: the ops wallet is the oracle's forwarder, and `/api/nav/push` writes the Chainlink feeds and the issuer status to NavOracle daily. A decentralised forwarder is on the roadmap.
-- A redesign of the whole web app is in progress on branch `redesign`, and a Buy feature is parked in `stash@{0}`. See [11-roadmap.md](11-roadmap.md).
+- The redesigned web app and buying whole claims from the vault have shipped. What is still open is in [11-roadmap.md](11-roadmap.md).
 
 ## What is real and what is a stand-in
 
@@ -73,5 +73,5 @@ The app only offers the four funds with a real wait (`isScheduled` in `web/src/l
 ## Known limits
 
 - Settlement needs someone to call `Vault.settle` after each payout date. There is no keeper process in this repository.
-- LP gain sniping (High, fixed 20 November 2026): claim value now accrues to the payout date. See [10-security.md](10-security.md).
+- Two claims bought by older vaults pay out in February 2027, from the old stand-in issuer. See [09-deployment-and-operations.md](09-deployment-and-operations.md#claims-in-older-vaults).
 - Ten listings fill FundRegistry's limit of ten.

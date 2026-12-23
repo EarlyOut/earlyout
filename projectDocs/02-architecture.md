@@ -16,7 +16,7 @@
 | Vault | Arc testnet | `contracts/src/Vault.sol` | ERC-4626 over USDC: quotes, buys claims, sells them to buyers, settles, writes down impaired funds |
 | Issuer status API | Next.js server | `/api/issuer-status` | The issuer status the NAV pusher reads: `{"status":"OK"|"FAILED"}` from `IssuerStub.failed()` |
 | Read API | Next.js server | `/api/state`, `/api/quote`, `/api/account`, `/api/receipt` | Serves all chain reads to the browser so it never calls Arc's public RPC |
-| Book API | Next.js server | `/api/book`, `web/src/server/book.ts` | Open claims: scans the Vault's `ClaimSold` logs on Arc and keeps sales the Vault still holds whose payout date has not passed |
+| Book API | Next.js server | `/api/book`, `web/src/server/book.ts` | Open claims: scans the Vault's `ClaimSold` logs on Arc and keeps claims the Vault still holds, marked `due` once the payout date has passed |
 | Web app | Browser | `web/src/app` | Site pages and app screens; the wallet only signs |
 
 ## System diagram
@@ -146,7 +146,7 @@ The wallet (injected connector through wagmi) only signs. See [07-web-app.md](07
 | Boundary | Who is trusted | For what |
 |---|---|---|
 | NavOracle forwarder | The ops wallet | Every NAV and every issuer status |
-| Contract owner | The ops wallet `0xbc832e4FC6a9CBd9c35884Bc744e6499cBFf537B` | Listing funds and setting terms, allowlists, forwarder, workflow pins, issuer failure switch, `clearImpaired` |
+| Contract owner | The ops wallet `0xbc832e4FC6a9CBd9c35884Bc744e6499cBFf537B` | Listing funds and setting terms, fees (within fixed caps), the pricing contract, fills, allowlists, minting stand-in fund tokens, forwarder, workflow pins, issuer failure switch, `clearImpaired` |
 | IssuerStub | The stand-in issuer must hold enough USDC to pay redemptions | Settlement |
 | Next.js server | Holds the ops key and the demo tokens | Demo controls, NAV pushes |
 

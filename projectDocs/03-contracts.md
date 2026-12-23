@@ -179,7 +179,7 @@ Errors: `NotBuyable(verdict, reason)`, `BelowMinPayout`, `AboveMaxCost`, `ZeroAm
 
 `sell`, `buy`, `settle` and `markOverdue` are `nonReentrant`.
 
-The Vault compiles to 24,076 bytes, 500 under the EVM limit. That is why pricing is a separate contract, and why new Vault code needs room made for it first.
+The live Vault compiles to 24,076 bytes, 500 under the EVM limit. That is why pricing is a separate contract, and why new Vault code needs room made for it first.
 
 ### Fees
 
@@ -242,7 +242,7 @@ The issuer pays at the NAV stored at collection time, not the NAV at sale. Whoev
 
 ### Impairment and the LP lock
 
-When the oracle reports FAILED, quotes halt at once, but `totalAssets()` only drops when someone calls `markImpaired`. A gate or a late claim also marks value down that may come back when the fund pays. To stop LPs trading against a share price that is about to move, `_lpLock()` checks every fund the vault has money in:
+When the oracle reports FAILED, quotes halt at once, but `totalAssets()` only drops when someone calls `markImpaired`. A gate or a late claim also marks value down that may come back when the fund pays. This is what the live vault does; the next one adds two cases ([below](#changes-in-the-source-not-deployed-yet)). To stop LPs trading against a share price that is about to move, `_lpLock()` checks every fund the vault has money in:
 
 | Lock | Condition (for any fund with `fundCost > 0`) | Effect |
 |---|---|---|
@@ -282,16 +282,32 @@ If the money can be collected, `markOverdue` settles the claim instead. It asks 
 - The `totalAssets` loop is bounded by `MAX_FUNDS = 10`.
 - Only listed fund tokens enter the wrapper; only the wrapper mints or burns claims; only allowlisted addresses hold transferred claims.
 
+## Changes in the source, not deployed yet
+
+The contracts described on this page are the ones live on Arc testnet, at commit `f325429`. `contracts/src/Vault.sol` has changed since. The live vault does **not** have these changes. It stays for now, because it holds a claim on 0.001 ACRED until 24 March 2027, and `DeployVault` does not replace a vault that holds claims. The fixes go live with the next vault.
+
+What the next vault does differently:
+
+| Case, for a fund the vault has money in | Live vault | Next vault |
+|---|---|---|
+| The fund is impaired and the oracle still says FAILED | Deposits and withdrawals open | Deposits closed until the owner calls `writeOffFund(fund)`, or the fund recovers and the owner calls `clearImpaired`. Withdrawals open |
+| A claim can be marked late, or marked down again, and nobody has done it | No effect on deposits or withdrawals by itself | Deposits and withdrawals closed until someone calls `settle` or `markOverdue`. Anyone can |
+
+Without the first, a depositor can buy in at the written-down price before a recovery. Without the second, an LP can leave before the markdown and pass the loss to the others. The other rows of the [lock table](#impairment-and-the-lp-lock) stay the same.
+
+New in the source: `writeOffFund(fund)` (owner, impaired funds only), `writtenOff(fund)` and the event `FundWrittenOff(fund)`. `clearImpaired` also ends the write-off. This Vault compiles to 23,689 bytes, 887 under the EVM limit.
+
 ## Tests
 
-180 tests in `contracts/test/`, sharing setup in `Base.t.sol` (a `MockUSDC` with 6 decimals in `test/mocks/`).
+194 tests in `contracts/test/`, of which 180 were there at commit `f325429`, the source of the live contracts, sharing setup in `Base.t.sol` (a `MockUSDC` with 6 decimals in `test/mocks/`).
 
 | File | Tests | Covers |
 |---|---|---|
 | `ClaimPricer.t.sol` | 13 | The price table, each term, gates, verdicts, markdown bounds |
 | `ClaimToken.t.sol` | 5 | Id derivation, wrapper-only mint, allowlist, one-time wrapper |
 | `ClaimWrapper.t.sol` | 5 | Deposit, unlisted fund, depositAndSell, collect and pro-rata redeem, early collect |
-| `DeployGates.t.sol` | 2 | The rollout script end to end, including a part payment on what it deploys |
+| `DeployGates.t.sol` | 3 | The rollout script end to end, including a part payment on what it deploys, and its check of the old issuer |
+| `DeployVault.t.sol` | 7 | Replacing the vault, what the script refuses, and the deployment record |
 | `EndToEnd.t.sol` | 2 | Sell, wait, settle; issuer fails after a sale |
 | `FundRegistry.t.sol` | 10 | Listing, 10-fund cap, term limits, fills, reporter, owner-only |
 | `FundToken.t.sol` | 3 | Allowlist and owner-only mint |
@@ -303,7 +319,7 @@ If the money can be collected, `markOverdue` settles the claim instead. It asks 
 | `Vault.t.sol` | 18 | Quotes, sell, cap and cash refusals, halts, impairment, buy, settle, `quoteFund` parity |
 | `VaultAccrual.t.sol` | 19 | Linear accrual, folding, the sniping proof of concept |
 | `VaultFees.t.sol` | 21 | Both fees, caps, blending |
-| `VaultGates.t.sol` | 30 | Gates, rolled claims, late claims, write-offs, deposit pauses, and the attacks found in the December review |
+| `VaultGates.t.sol` | 36 | Gates, rolled claims, late claims, write-offs, deposit pauses, and the attacks found in the December review |
 | `VaultRandom.t.sol` | 1 | 300 runs of 60 random actions, checking the accounting after each |
 | `VaultSleeve.t.sol` | 10 | Sleeve accounting and shortfalls |
 
@@ -318,8 +334,8 @@ How to run them without running the whole suite is in [08-development.md](08-dev
 | `NEW_OWNER` | deployer | Takes ownership and the forwarder role |
 | `DEMO_HOLDER` | `NEW_OWNER` | Receives demo fund tokens |
 | `EXPOSURE_CAP_USDC` | 20 | Whole USDC per fund |
-| `VAULT_SEED_USDC` | 5 | Whole USDC deposited into the vault by the deployer |
-| `ISSUER_FUND_USDC` | 10 | Whole USDC sent to IssuerStub |
+| `VAULT_SEED_USDC` | 0 | Whole USDC deposited into the vault by the deployer |
+| `ISSUER_FUND_USDC` | 0 | Whole USDC sent to IssuerStub |
 | `INITIAL_NAV_8DP` | 111377320000 | First NAV report (8 decimals, 1113.7732) |
 | `INITIAL_NAV_UPDATED_AT` | `block.timestamp` | Use the feed's own timestamp so later real reports are not rejected as older |
 
@@ -329,7 +345,9 @@ The first live deployment was not made with `forge script`. Arc Studio deployed 
 
 ## Deployed addresses (Arc testnet, chain 5042002)
 
-From `contracts/deployments/arc-testnet.json` (deployed 23 December 2026, block 78822346) and `contracts/deployments/arc-testnet-funds.json` (block 71084972). Explorer: https://explorer.testnet.arc.io.
+The older vaults still hold two claims, due in February 2027, see [09-deployment-and-operations.md](09-deployment-and-operations.md#claims-in-older-vaults).
+
+From `contracts/deployments/arc-testnet.json` (new contracts deployed 23 December 2026 from block 78822346; NavOracle and the fund tokens are from November) and `contracts/deployments/arc-testnet-funds.json` (block 71084972). Explorer: https://explorer.testnet.arc.io.
 
 | Contract | Address |
 |---|---|
@@ -341,7 +359,9 @@ From `contracts/deployments/arc-testnet.json` (deployed 23 December 2026, block 
 | Vault | `0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA` |
 | ClaimPricer | `0xC3f02B115FB2d823E1a36e12b25f1ff1d639F871` |
 | Vault (previous, with fees; replaced 23 December 2026) | `0x76220DFf1528834388A72cF6293C5791E562803b` |
-| Vault (older, no fees; settles its open claims) | `0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0` |
+| Vault (older, no fees; one claim, due 20 February 2027) | `0xa788e038e7E5B36b9BF0b0DeDd582F8C130727d0` |
+| Vault (first; one claim, due 6 February 2027) | `0x7A40b36b012DC19b1f42dd68C13F4daE312e2319` |
+| IssuerStub (previous; owes the older vaults' claims) | `0x2b492aD36D8BB7BA6341a06AF76f1614A9516Ebe` |
 | USDC | `0x3600000000000000000000000000000000000000` |
 
 | Fund token | Address |
@@ -372,7 +392,7 @@ Owners of the new contracts and the pricing globals were read from Arc testnet o
 | Vault `protocolBps`, `performanceBps` | 50, 1000, paid to the ops wallet |
 | `IssuerStub.failed()` | false |
 | Vault `decimals()` | 12 |
-| Original deployer (owns nothing) | `0xC9007Afa7c9eCd6b0D9da62e3B820f69F730aFf3`, a Circle developer-controlled wallet created by Arc Studio |
+| Original deployer, of NavOracle and the fund tokens (owns nothing) | `0xC9007Afa7c9eCd6b0D9da62e3B820f69F730aFf3`, a Circle developer-controlled wallet created by Arc Studio |
 
 Per-fund terms are in [04-pricing.md](04-pricing.md#parameters-per-fund).
 

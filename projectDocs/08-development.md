@@ -34,7 +34,7 @@ pnpm sync-addresses             # contract addresses and ARC_DEPLOY_BLOCK from .
 pnpm dev
 ```
 
-Reads work with only the public addresses. Selling needs a wallet allowlisted on the fund token and on ClaimToken, holding fund tokens and some USDC for gas (the "Try as judge" button does this through the server's ops wallet, which needs `OPS_PRIVATE_KEY`). The Book reads the Vault's logs from `ARC_DEPLOY_BLOCK`, which `pnpm sync-addresses` fills in. Remember that every testnet transaction spends from the shared vault, and every sale shows on the public Book the live site reads.
+Reads work with only the public addresses. Selling needs a wallet allowlisted on the fund token and on ClaimToken, holding fund tokens and some USDC for gas (the "Get test tokens" button does this through the server's ops wallet, which needs `OPS_PRIVATE_KEY`). The Book reads the Vault's logs from `ARC_DEPLOY_BLOCK`, which `pnpm sync-addresses` fills in. Remember that every testnet transaction spends from the shared vault, and every sale shows on the public Book the live site reads.
 
 ## Contracts
 
@@ -49,7 +49,7 @@ Run one test file or one test at a time:
 ```bash
 forge test --match-path test/Vault.t.sol
 forge test --match-contract ReviewFixesTest -vv
-forge test --match-test test_quoteIsBuyWithFourTerms -vvv
+forge test --match-test test_quoteIsBuyWithEveryTerm -vvv
 ```
 
 Check the contract names with `grep -n '^contract' test/*.t.sol` before using `--match-contract`.
@@ -77,14 +77,14 @@ cast call 0x23aA6Ea9DF0d6D78E7B56457b375A351148021bA \
 cd web
 pnpm typecheck
 pnpm lint
-pnpm test:unit                  # node --test over test/**/*.test.ts (redesign branch)
+pnpm test:unit                  # node --test over test/**/*.test.ts
 ```
 
-Unit tests (`web/test/`, redesign branch) cover pure helpers only: `bpsSum`, `metrics.ts`, `perUnit.ts`, `fundLogo.ts`, and `toBookClaims` in `lib/book.ts` (`test/book.test.ts`). Modules under test must use relative imports (no `@/` alias) so Node can load them.
+Unit tests (`web/test/`) cover pure helpers and server logic that needs no network: pricing, formatting, metrics, the Book replay, sales rows, positions, log history, and client IPs. Modules under test must use relative imports (no `@/` alias) so Node can load them.
 
 ### Playwright
 
-`web/playwright.config.ts`: test dir `e2e`, three device projects (`phone` iPhone 14, `tablet` iPad gen 7, `desktop` Desktop Safari at 1440×900), 2 workers, 45 s timeout. Without `E2E_BASE_URL` it builds and starts the app on port 3100 in mock mode; with it, it tests a server you already run.
+`web/playwright.config.ts`: test dir `e2e`, five device projects (`small` Chrome at 360×740, `phone` iPhone 14, `tablet` iPad gen 7, `laptop` Chrome at 1280×800, `desktop` Desktop Safari at 1440×900), 2 workers, 45 s timeout. Without `E2E_BASE_URL` it builds and starts the app on port 3100 in mock mode; with it, it tests a server you already run.
 
 Run one spec on one project:
 
@@ -100,9 +100,12 @@ With a dev server, use `localhost` rather than `127.0.0.1`: Next 16 dev blocks c
 | Spec | Covers |
 |---|---|
 | `e2e/flows.spec.ts` | Sell (verdict before anything moves, refuse above cap, more than held), Vault deposit and withdraw, Status (issuer failure halts quotes, writedown), Book, site pages, responsive overflow and navigation |
-| `e2e/chrome.spec.ts` | Redesign: testnet strip, old-link redirects, site menu closes on Escape and navigation |
-| `e2e/theme.spec.ts` | Redesign: dark preference on first paint, light canvas and serif face |
-| `e2e/home.spec.ts` | Redesign: hero per-unit quote and verdict, days skipped, reduced motion, audience doors |
+| `e2e/chrome.spec.ts` | Testnet strip, old-link redirects, site menu closes on Escape and navigation |
+| `e2e/theme.spec.ts` | Dark preference on first paint, light canvas |
+| `e2e/home.spec.ts` | Home page: the hero quote, sections and reduced motion |
+| `e2e/responsive.spec.ts` | Site and app pages at every size |
+| `e2e/screens.spec.ts` | The app screens |
+| `e2e/seo.spec.ts` | Titles, descriptions, canonical addresses, sitemap, redirects between our domains |
 
 All Playwright runs use mock mode; none sends a testnet transaction.
 
@@ -112,14 +115,14 @@ All Playwright runs use mock mode; none sends a testnet transaction.
 
 | Job | Steps |
 |---|---|
-| `contracts` | Install Foundry, `forge install` forge-std and OpenZeppelin v5.7.0, `forge build --sizes`, `forge test -vv` |
-| `web` | pnpm 10, Node 22 with pnpm cache, `pnpm install --frozen-lockfile`, `pnpm check` (lint and typecheck), `pnpm build` with `NEXT_PUBLIC_MODE=mock` |
+| `contracts` | Install Foundry, `forge install` forge-std and OpenZeppelin v5.7.0, `forge build --sizes`, `forge test -vv`, then `pnpm check:abi` in `web` |
+| `web` | pnpm 10, Node 22 with pnpm cache, `pnpm install --frozen-lockfile`, `pnpm check` (lint and typecheck), `pnpm test:unit`, `pnpm build` with `NEXT_PUBLIC_MODE=mock` |
 
-CI does not run the unit tests, Playwright or `check:abi`.
+CI does not run Playwright.
 
 ### Local gate
 
-`scripts/check.sh` mirrors CI: `forge build` and the full `forge test`, then `pnpm check` and a mock-mode `pnpm build`. It is heavy; run it once, in the foreground, right before pushing.
+`scripts/check.sh` mirrors CI: `forge build`, the full `forge test` and `pnpm check:abi`, then `pnpm check`, `pnpm test:unit` and a mock-mode `pnpm build`. It is heavy; run it once, in the foreground, right before pushing.
 
 ## Conventions
 

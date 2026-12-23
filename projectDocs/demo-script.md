@@ -1,6 +1,6 @@
-# Demo video script
+# Demo video script (November 2026, historical)
 
-> Note (15 December 2026): Arkiv and the Chainlink CRE workflow described here were removed after the hackathon. Chainlink NAV feeds remain the price source, pushed by the ops wallet.
+> This is the script for the hackathon video, kept as a record. Do not use it for a new demo. Since then Arkiv and the Chainlink CRE workflow were removed (15 December), the High finding it mentions was fixed (20 November), the price gained more terms, and the contracts were replaced (23 December). Chainlink NAV feeds remain the price source, pushed by the ops wallet.
 
 ETHGlobal rules: 2 to 4 minutes, at least 720p, recorded on a computer (not a phone), your own voice (no text-to-speech or AI voiceover), no sped-up footage, no music-with-captions instead of talking. Aim for 3:30.
 

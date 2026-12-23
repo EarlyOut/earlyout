@@ -41,7 +41,7 @@ Earlyout is a testnet deployment. It has had one automated review (Arc Studio, 6
 | Ineligible holders | Allowlists on FundToken and ClaimToken for every non-mint, non-burn transfer; ClaimWrapper requires the caller to be on the claim allowlist | `redeem` skips the allowlist on purpose so a removed holder can still exit |
 | Forged Book entries | The Book is built only from the configured Vault's `ClaimSold` logs and its on-chain `positions` | None known |
 | API abuse | Per-route, per-IP rate limits; `readAllowance` only for known tokens and spenders; quote amounts clamped; errors trimmed with RPC URLs removed | Limits are in-memory per instance |
-| Draining the ops wallet | Demo routes keep a 2 USDC reserve; judge setups capped at 20 wallets per hour per instance; Arc testnet only | `/api/demo/judge` is open unless `JUDGE_TOKEN` is set |
+| Draining the ops wallet | The test-token route gives about 1.25 USDC of each sellable fund and 0.1 USDC of gas, stops at 3 USDC, and does at most 20 setups per hour per instance on Arc testnet only; the NAV push stops at 0.2 USDC | `/api/demo/judge` is open unless `JUDGE_TOKEN` is set |
 | Leaving the demo halted | Issuer switch and NAV push fail closed without `DEMO_TOKEN` (or `CRON_SECRET` for the push); constant-time comparisons | Token holders can halt the demo |
 
 ## Arc Studio review
@@ -52,7 +52,7 @@ Scope: FundRegistry, NavOracle, IssuerStub, ClaimToken, ClaimWrapper, FundToken,
 
 Found by the review: claims sat in `totalAssets()` at cost and the whole gain appeared in one step when `settle` ran, while `deposit` and `redeem` are always open. Capital that arrived just before a settlement took a pro-rata share of a gain earlier LPs funded. The proof of concept (`projectDocs/studio/poc/LpGainSniping.t.sol.txt`): an attacker who deposited 1,000,000 USDC, called `settle` and redeemed kept 606.50 USDC of a 667.15 USDC gain.
 
-Fix (20 November 2026, review option 1): each position carries a value that rises on a straight line from purchase to its payout date, toward its value at the purchase NAV (`Vault.positionValue`). Each fund keeps the sum of its claims' lines as two running totals plus a payout-date queue, so `totalAssets()` does not loop over open claims and there is no limit on how many a fund can have; claims that reach their payout date are folded out of the totals by `fold` (permissionless, and automatic on sales, buys, settlements, deposits and withdrawals). `sell`, `buy` and `settle` checkpoint the line, so several sales into one claim stay exact. Sales that would pay nothing get REFUSE "Amount too small". What remains at settlement is NAV drift since purchase, which can span the full settlement delay (90 days for ACRED); a buy from the vault can also move `totalAssets` by a few basis points, since the buy price leaves out the base and usage terms. The proof of concept is now `test_snipingNoLongerPays` in `contracts/test/VaultAccrual.t.sol`: the attacker makes at most 1 USDC and the LP keeps at least 99% of the gain. The Vault was redeployed alone (`contracts/script/DeployVault.s.sol`) and the wrapper repointed; the old vault (`VaultV1` in `deployments/arc-testnet.json`) holds one claim until it settles on 10 February 2027.
+Fix (20 November 2026, review option 1): each position carries a value that rises on a straight line from purchase to its payout date, toward its value at the purchase NAV (`Vault.positionValue`). Each fund keeps the sum of its claims' lines as two running totals plus a payout-date queue, so `totalAssets()` does not loop over open claims and there is no limit on how many a fund can have; claims that reach their payout date are folded out of the totals by `fold` (permissionless, and automatic on sales, buys, settlements, deposits and withdrawals). `sell`, `buy` and `settle` checkpoint the line, so several sales into one claim stay exact. Sales that would pay nothing get REFUSE "Amount too small". What remains at settlement is NAV drift since purchase, which can span the full settlement delay (90 days for ACRED); a buy from the vault can also move `totalAssets` by a few basis points, since the buy price leaves out the base and usage terms. The proof of concept is now `test_snipingNoLongerPays` in `contracts/test/VaultAccrual.t.sol`: the attacker makes at most 1 USDC and the LP keeps at least 99% of the gain. The Vault was redeployed alone (`contracts/script/DeployVault.s.sol`) and the wrapper repointed; the old vault (`VaultV1` in `deployments/arc-testnet.json`) holds one claim, due 6 February 2027 and unpaid until the old IssuerStub is funded.
 
 ### Fixed: five Medium findings
 
@@ -100,6 +100,7 @@ Known limits:
 - The rates, caps and grace periods are judgement calls, not calibrated on fund data.
 - Avoid listing a fund with `window = 0` or a `rollPeriod` shorter than its delay.
 - NAV drift since purchase still lands at settlement.
+- In the live vault, deposits stay open while a held fund is impaired, and withdrawals stay open while a claim is late but not yet marked, so a depositor or a leaving LP can gain at the others' expense. The source closes both gaps, but the live vault stays until its 0.001 ACRED claim pays on 24 March 2027, and the fixes go live with the next vault ([03-contracts.md](03-contracts.md#changes-in-the-source-not-deployed-yet)).
 
 ## Trust assumptions today
 
@@ -109,7 +110,7 @@ Known limits:
 4. The Next.js server keeps `OPS_PRIVATE_KEY`, `DEMO_TOKEN` and `CRON_SECRET` secret.
 5. Chainlink's mainnet NAV feeds are correct, and the server reads them from an honest Ethereum RPC.
 
-Added for the Circle integrations: the ops wallet can point the USYC sleeve at any vault (`setVault`), so it is trusted with the sleeve's USYC as it is with the rest. A vault counts the sleeve only while the sleeve points back at it, so a repointed sleeve is never counted twice. If a redemption pays less than asked (a Teller fee), the vault pulls again, up to four times, and reverts with `SleeveShort` rather than underpay. The Teller's deposit price is about 0.01% below its redemption price, so each sweep costs that much once; the vault values USYC at the Teller's price, which steps once a day by about a day of Treasury yield. The payout router holds nothing between transactions and checks the seller's eligibility itself. The Circle API key stays on the server; the execute route only builds calls to Earlyout's own contracts, USDC and listed fund tokens, and every call still needs the user's PIN.
+Added for the Circle integrations: the ops wallet can point the USYC sleeve at any vault (`setVault`), so it is trusted with the sleeve's USYC as it is with the rest. A vault counts the sleeve only while the sleeve points back at it, so a repointed sleeve is never counted twice. If a redemption pays less than asked (a Teller fee), the vault pulls again, up to four times, and reverts with `SleeveShort` rather than underpay. The Teller's deposit price is about 0.01% below its redemption price, so each sweep costs that much once; the vault values USYC at the Teller's price, which steps once a day by about a day of Treasury yield. The Circle API key stays on the server; the execute route only builds calls to Earlyout's own contracts, USDC and listed fund tokens, and every call still needs the user's PIN.
 
 ## Fees
 
@@ -134,6 +135,6 @@ From the review, the README and the code:
 - [ ] Seed the vault with shares sent to a dead address.
 - [ ] Automate settlement with a keeper, and add alerting for stale NAV, failed issuers and overdue claims.
 - [ ] Decide the allowlist policy for `redeem` and for removed holders.
-- [ ] Remove or lock the demo routes (`/api/demo/judge`, issuer switch, NAV push) and the testnet strip (`NEXT_PUBLIC_TESTNET=false` on the redesign branch).
+- [ ] Remove or lock the demo routes (`/api/demo/judge`, issuer switch, NAV push) and the testnet strip (`NEXT_PUBLIC_TESTNET=false`).
 - [ ] Raise or remove FundRegistry's ten-fund limit if more funds are needed (it bounds the `totalAssets` loop).
-- [ ] Legal and compliance review of buying redemption claims, and permission to use issuer logos (the redesign ships them at the owner's risk).
+- [ ] Legal and compliance review of buying redemption claims, and permission to use issuer logos (the site shows them at the owner's risk).

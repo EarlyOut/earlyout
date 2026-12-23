@@ -73,11 +73,12 @@ Why each rule exists:
 
 `web/src/server/nav.ts`, exposed as `GET` or `POST /api/nav/push`.
 
-1. Refuses unless authorised: `Authorization: Bearer <CRON_SECRET>` (Vercel cron) or `x-demo-token: <DEMO_TOKEN>` (the Refresh NAV button). Both compare in constant time and fail closed when unset. In mock mode it returns `{"mode":"mock","results":[]}`.
-2. Refuses if the ops wallet's native balance is below 2 USDC (`OPS_RESERVE`).
+1. Refuses unless authorised: `Authorization: Bearer <CRON_SECRET>` (Vercel cron) or `x-demo-token: <DEMO_TOKEN>` (the Push NAV button on `/status?operator`). Both compare in constant time and fail closed when unset. In mock mode it returns `{"mode":"mock","results":[]}`.
+2. Refuses if the ops wallet's native balance is below 0.2 USDC (`PUSH_FLOOR`). The test-token route stops at 3 USDC, so visitors cannot use up what the price updates need.
 3. Reads `IssuerStub.failed()` for the status.
 4. Checks that `NavOracle.forwarder()` is the ops wallet; otherwise it throws.
-5. For each `fund:feed` pair in `FUND_FEEDS`, reads `latestRoundData`, `decimals` and `description` on mainnet (`ETH_RPC`, default `https://ethereum-rpc.publicnode.com`, latest block), encodes the report and calls `onReport("0x", report)`, waiting for each receipt.
+5. For each `fund:feed` pair in `FUND_FEEDS`, one after another, reads `latestRoundData`, `decimals` and `description` on mainnet (`ETH_RPC`, default `https://ethereum-rpc.publicnode.com`, latest block) and the report NavOracle holds. If nothing changed it sends nothing. Otherwise it encodes the report and calls `onReport("0x", report)`, waiting for the receipt. If the feed is older than what the oracle holds, a changed issuer status goes out with the stored price.
+6. One fund failing does not stop the rest. If any failed, the answer is a 502 that still lists every fund's result.
 
 Response:
 
@@ -85,12 +86,14 @@ Response:
 {
   "mode": "chain",
   "results": [
-    { "fund": "0x…", "feed": "<feed description>", "nav": "111261277000", "decimals": 8, "updatedAt": 1794526535, "status": "OK", "hash": "0x…" }
+    { "fund": "0x…", "result": "updated", "feed": "<feed description>", "nav": "1112612770000000000000", "decimals": 18, "updatedAt": 1794526535, "status": "OK", "hash": "0x…" }
   ]
 }
 ```
 
-It covers whichever funds `FUND_FEEDS` lists. The Vercel value is not in the repo, so which funds the daily cron covers could not be verified here; the live NAVs for all ten funds were less than a day old on 13 November 2026.
+`result` is `updated`, `unchanged` (no `hash`) or `failed` (with an `error` in place of the price fields).
+
+It covers whichever funds `FUND_FEEDS` lists. NavOracle's logs show all ten funds written every day from 7 November to 23 December 2026, at about 00:27 UTC.
 
 ## The issuer status API
 
@@ -105,5 +108,5 @@ It reflects `IssuerStub.failed()` (cached 5 seconds, last good value for up to 5
 ## Known weaknesses
 
 - The ops wallet is the forwarder, so it can write any NAV or status, including a same-timestamp report that overwrites a status (equal `updatedAt` is accepted).
-- If the ops wallet stops pushing, every fund's NAV ages and the vault halts it after `maxAge`. That is the safe failure, but it stops trading.
+- If the ops wallet stops pushing, every fund's NAV ages and the vault halts it after `maxAge`. That is the safe failure, but it stops trading. The same happens when a feed itself is quiet for more than 96 hours, for example over a long holiday: `maxAge` counts from the feed's own timestamp. See [the runbook](09-deployment-and-operations.md#a-feed-is-quiet-over-a-holiday).
 - If the forwarder is ever moved to a shared forwarder, call `setExpectedWorkflowOwner` (and ideally `setExpectedWorkflowId`) first.

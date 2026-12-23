@@ -114,7 +114,7 @@ Base, usage and price age are not charged. Price age would be a discount paid by
 
 `spreadTerms` in `web/src/lib/pricing.ts` follows the contract's formula in floating point. It fills the funds table and the site's examples, and prices mock mode. It can differ from the contract by a basis point. A real sale always uses the contract's quote.
 
-Derived figures in `web/src/lib/metrics.ts` (redesign branch, unit tested):
+Derived figures in `web/src/lib/metrics.ts` (unit tested):
 
 | Helper | Meaning |
 |---|---|

@@ -10,35 +10,37 @@
 
 ## Routes
 
-Two states exist today. `main` is what https://earlyout.app serves. Branch `redesign` (working tree, uncommitted) renames the site pages and is adding new app screens; see [11-roadmap.md](11-roadmap.md).
+`main` is what https://earlyout.app serves.
 
 ### Site pages
 
-| `main` (live) | `redesign` | Content |
-|---|---|---|
-| `/` | `/` | Landing page. Redesign: hero with a live per-unit ACRED quote sheet and three audience doors |
-| `/how-it-works` | `/holders` | How a sale works, the price terms, safety rules, FAQ |
-| (none) | `/liquidity` | LP page; currently a header only |
-| `/distributors` | `/platforms` | Offer for distributors and issuers |
-| `/developers` | `/docs` | Contracts, quote call, HTTP API, report encoding, how to run |
-| `/security` | `/security` | Review findings and trust assumptions |
-| `/about` | `/company` | Team and story |
-| `/legal` | `/legal` | Testnet notice |
+| Route | Content |
+|---|---|
+| `/` | Landing page with a live quote card |
+| `/holders` | How a sale works, the price terms, safety rules, FAQ |
+| `/liquidity` | How liquidity providers earn, and the risks |
+| `/platforms` | Offer for distributors and issuers |
+| `/docs` | Contracts, HTTP API, report encoding, proofs, how to run |
+| `/security` | Review findings and trust assumptions |
+| `/company` | Team and story |
+| `/legal` | Testnet notice, what is real and what stands in |
 
-On `redesign`, `next.config.ts` redirects `/how-it-works`, `/distributors`, `/developers` and `/about` permanently to their new paths. `sitemap.ts` and `robots.ts` build from `PUBLIC_ROUTES` in `web/src/lib/site.ts`; `robots` disallows `/api/`.
+`next.config.ts` redirects `/how-it-works`, `/distributors`, `/developers` and `/about` permanently to `/holders`, `/platforms`, `/docs` and `/company`. `sitemap.ts` and `robots.ts` build from `PUBLIC_ROUTES` in `web/src/lib/site.ts`; `robots` disallows `/api/`.
 
 ### App screens
 
 | Route | Title | What it does | Hooks |
 |---|---|---|---|
-| `/sell` | Sell | Fund table with indicative bids, amount input, live quote card (verdict, price terms, payout, minimum received, payout date, capacity), sell button, receipt. "Try as judge" (redesign: "Get test tokens") sets up a visitor wallet | `useFunds`, `useVault`, `useAccountState`, `useQuote`, `useSell`, `useTryAsJudge`, `useWallet` |
-| `/book` | Book | Open claims read from Arc, filter by fund, links to each Arc transaction | `useBook` |
-| `/vault` | Vault | Share price, total assets, idle and deployed USDC, deposit and withdraw, per-fund exposure, positions (from the Book) | `useVault`, `useFunds`, `useBook`, `useAccountState`, `useDeposit`, `useWithdraw` |
-| `/status` | Oracle and risk | Per-fund health (NAV age against `maxAge`, exposure against cap, issuer status, impairment), Mark impaired, and Demo controls (demo key field, simulate issuer failure or restore, push NAV) | `useFunds`, `useIssuerFailed`, `useMarkImpaired`, `useSetIssuerFailed`, `usePushNav` |
+| `/sell` | Sell a redemption | Fund table, amount input, live quote card (verdict, price terms, payout, minimum received, payout date), sell button, receipt. "Get test tokens" sets up a visitor's wallet | `useFunds`, `useVault`, `useAccountState`, `useQuote`, `useSell`, `useGetTestTokens`, `useWallet` |
+| `/sales` | My sales | The connected wallet's sales, from Arc logs | `useSales`, `useWallet` |
+| `/vault` | Vault | Share price, total assets, idle and deployed USDC, deposit and withdraw, per-fund exposure | `useVault`, `useFunds`, `useAccountState`, `useDeposit`, `useWithdraw` |
+| `/positions` | Positions | The claims the vault holds: cost, value at payout, payout date | `useBook` |
+| `/book` | Open claims | Open and due claims read from Arc, with links to each transaction | `useBook` |
+| `/buy` | Buy a claim | Buy a whole claim from the vault, see the claims a wallet holds, redeem after payout | `useBook`, `useClaimPositions`, `useBuy`, `useHoldings`, `useRedeem` |
+| `/status` | Oracle and risk | Per-fund health (NAV age, exposure, issuer status, impairment) and Mark impaired. Open `/status?operator` and enter the demo key for the demo controls: simulate an issuer failure or restore, Push NAV | `useFunds`, `useIssuerFailed`, `useMarkImpaired`, `useSetIssuerFailed`, `usePushNav` |
+| `/api-access` | API and keys | Endpoint list, an example, and a "Request access" email link. No keys are issued | (none) |
 
-Planned on `redesign` and listed in `PUBLIC_ROUTES` already, but with no page yet: `/sales` (My sales), `/positions`, `/buy`, `/api-access`.
-
-The app layout wraps every screen in `AppShell` (header, `Toolbar` with tabs Sell, Book, Vault, Risk). `ConfigNotice` shows an error banner when chain mode is missing contract addresses.
+The app layout wraps every screen in `AppShell`: a sidebar grouped by audience (`components/app/nav.ts`), which becomes a sheet on phones, and a top bar with the market strip and wallet button. `ConfigNotice` shows an error banner when chain mode is missing contract addresses.
 
 ## Data layer
 
@@ -48,8 +50,8 @@ flowchart LR
   hooks --> src{source}
   src -->|NEXT_PUBLIC_MODE=mock| mock[lib/source/mock.ts in-memory]
   src -->|default| chain[lib/source/chain.ts]
-  chain -->|reads| api[/api/state, quote, account, issuer-status/]
-  chain -->|writes via wagmi| wallet[Injected wallet]
+  chain -->|reads| api[/api/state, quote, account, claim, holdings, issuer-status/]
+  chain -->|writes| wallet[Injected wallet, or Circle wallet through /api/circle]
   wallet --> arc[(Arc testnet)]
   chain -->|poll| receipt[/api/receipt/]
   api --> server[server/state.ts multicall] --> arc
@@ -72,6 +74,10 @@ interface Source {
   deposit(amount: bigint): Promise<Receipt>;
   withdraw(amount: bigint): Promise<Receipt>;
   markImpaired(fund: Address): Promise<Receipt>;
+  claimPosition(claimId: bigint, amount?: bigint): Promise<ClaimPosition>;
+  buy(claimId: bigint, amount: bigint, maxCost: bigint): Promise<Receipt>;
+  holdings(address: Address): Promise<Holding[]>;
+  redeem(claimId: bigint, amount: bigint): Promise<Receipt>;
 }
 ```
 
@@ -84,7 +90,7 @@ Key types: `Fund` (address, symbol, name, `nav` 18dp, `navUpdatedAt`, `status` 0
 | Set by | `NEXT_PUBLIC_MODE` unset or anything but `mock` | `NEXT_PUBLIC_MODE=mock` |
 | Funds | All listed funds from FundRegistry | ACRED and ACREDd with fake addresses, NAV 1113.7732 |
 | Quotes | `Vault.quoteFund` through `/api/quote` | Same formula in memory (`lib/pricing.ts`), shorter verdict list |
-| Wallet | Injected wallet via wagmi, on Arc testnet | Fixed fake account, always connected, 250 USDC and 2 units of each fund |
+| Wallet | Injected wallet via wagmi, or a Circle wallet when it is configured, on Arc testnet | Fixed fake account, always connected, 250 USDC and 2 units of each fund |
 | Writes | Real transactions | In-memory state change after a short delay, fake hash |
 | Book | Arc logs via `/api/book` | `mockBook()` sample |
 | Demo switches | Need `DEMO_TOKEN` | Work without a key |
@@ -101,7 +107,9 @@ Mock mode is opt-in only and never a fallback: if chain mode is missing addresse
    - sell: `ClaimWrapper.depositAndSell(fund, amount, minPayout)`, with `minPayout = payout × 995 / 1000` set by the Sell screen;
    - deposit: `Vault.deposit(amount, me)` after approving USDC to the vault;
    - withdraw: `Vault.withdraw(amount, me, me)`;
-   - mark impaired: `Vault.markImpaired(fund)`.
+   - mark impaired: `Vault.markImpaired(fund)`;
+   - buy: `Vault.buy(claimId, amount, maxCost)` after approving USDC to the vault;
+   - redeem: `ClaimWrapper.collect(claimId)` if nobody has collected yet, then `ClaimWrapper.redeem(claimId, amount)`.
 4. `waitReceipt` polls `/api/receipt?hash=` (800 ms rising to 2.5 s, up to 3 minutes). A reverted receipt throws.
 5. After a sale, the `ClaimSold` log is decoded to return `claimId` and `payout`.
 6. The next state read adds `fresh` so the result shows at once.
@@ -116,10 +124,13 @@ Mock mode is opt-in only and never a fallback: if chain mode is missing addresse
 | `useVault` | same | `["vault"]`, every 60 s |
 | `useAccountState` | same | `["account", address]`, every 30 s |
 | `useIssuerFailed` | same | `["issuerFailed"]`, every 20 s |
-| `useSell`, `useDeposit`, `useWithdraw`, `useMarkImpaired` | same | Mutations; invalidate every query when settled |
+| `useClaimPosition(id, amount)`, `useClaimPositions(ids)` | same | `["claim", id, amount]`, every 30 s |
+| `useHoldings` | same | `["holdings", address]`, every 30 s |
+| `useSell`, `useDeposit`, `useWithdraw`, `useBuy`, `useRedeem`, `useMarkImpaired` | same | Mutations; invalidate every query when settled |
 | `useSetIssuerFailed`, `usePushNav` | same | Call the demo routes with the `x-demo-token` header from `sessionStorage` key `earlyout-demo-key` |
-| `useTryAsJudge` | same | `POST /api/demo/judge` |
+| `useGetTestTokens` | same | `POST /api/demo/judge`, without a key |
 | `useBook` | `hooks/useBook.ts` | `["book"]`, every 10 s |
+| `useSales` | `hooks/useSales.ts` | `["sales", address]`, every 60 s |
 | `useNow` | `hooks/useNow.ts` | Unix seconds, ticking every 30 s by default |
 
 The QueryClient (`components/Providers.tsx`) uses `staleTime` 10 s, 4 retries with exponential backoff up to 8 s, and no refetch on window focus.
@@ -153,20 +164,26 @@ Routes marked "wire" return JSON where every bigint is a string ending in `n` (`
 
 | Method and path | Limit per IP per min | Auth | Request | Response |
 |---|---|---|---|---|
-| `GET /api/state` | 60 | none | optional `?fresh` (honoured at most every 5 s) | wire `{ funds: Fund[], vault: VaultState }`; edge cache `s-maxage=10, stale-while-revalidate=50` unless fresh |
+| `GET /api/state` | 60 | none | optional `?fresh` (honoured at most every 5 s) | wire `{ funds: Fund[], vault: VaultState, readAt }`, where `readAt` is when Arc answered, in Unix seconds; edge cache of 10 s unless fresh |
 | `GET /api/quote` | 60 | none | `?fund=<address>&amount=<integer, 18dp, up to 40 digits>` | wire `Quote`; 400 for a bad input, an unlisted fund or an amount out of range; edge cache 10 s |
 | `GET /api/account` | 120 | none | `?address=` [`&fresh`] | wire `Account` |
 | `GET /api/account` | 120 | none | `?address=&token=&spender=` | wire `{ allowance }`; 400 for an unsupported token or spender |
 | `GET /api/receipt` | 240 | none | `?hash=<0x + 64 hex>` | `{ status: "pending"|"success"|"reverted", logs: [{ address, data, topics }] }` |
 | `GET /api/book` | 30 | none | | `{ claims }`, cached 5 s (see `server/book.ts` above) |
+| `GET /api/claim` | 120 | none | `?id=<claim id, hex>` [`&amount=<integer, 18dp>`] | wire `ClaimPosition`: what the vault holds in the claim and what a buyer pays for `amount`, or for all of it. 404 for an unlisted fund |
+| `GET /api/holdings` | 60 | none | `?address=` | wire `Holding[]`: the claims a wallet holds, each with `canCollect` (its money is in, or can be collected now) |
+| `GET /api/sales` | 20 | none | `?address=` | `{ sales: SaleRow[] }`: every sale paid to that wallet |
 | `GET /api/issuer-status` | 60 | none | optional `?fund=` (echoed) | `{ status: "OK"|"FAILED", fund, source, at }` |
 | `POST /api/issuer-status` | 10 | `x-demo-token` (not needed in mock mode) | `{ "failed": boolean }` | `{ status, hash }` after `IssuerStub.setFailed` confirms |
-| `GET` or `POST /api/nav/push` | 6 | Bearer `CRON_SECRET` or `x-demo-token` | | `{ mode, results: [{ fund, feed, nav, decimals, updatedAt, status, hash }] }`; 503 if the ops wallet is under 2 USDC |
-| `POST /api/demo/judge` | 5, plus 20 new wallets per hour per instance | none, or `x-demo-token` equal to `JUDGE_TOKEN` when that is set | `{ "address": "0x…" }` | `{ ok, funds, transactions }`; 403 off Arc testnet, 503 if the ops wallet is low |
+| `GET` or `POST /api/nav/push` | 6 | Bearer `CRON_SECRET` or `x-demo-token` | | `{ mode, results }`, one result per fund, see [05-oracle.md](05-oracle.md#the-server-nav-pusher); 502 with the same results if any fund failed; 503 if the ops wallet is under 0.2 USDC |
+| `POST /api/demo/judge` | 5, plus 20 setups per hour per instance | none, or `x-demo-token` equal to `JUDGE_TOKEN` when that is set | `{ "address": "0x…" }` | `{ ok, funds, transactions }`; 403 off Arc testnet, 503 if the ops wallet is low |
+| `POST /api/circle/session` | 20 | none | `{ "userId": "<uuid v4>" }` | `{ userToken, encryptionKey }` with `wallet`, or `challengeId` to create one |
+| `POST /api/circle/execute` | 30 | `userToken` in the body | `{ userToken, walletId, contractAddress, abiFunctionSignature, abiParameters }` | `{ challengeId, refId }`, to confirm with the PIN; 403 for a contract that is not ours, USDC or a listed fund token |
+| `POST /api/circle/tx` | 120 | `userToken` in the body | `{ userToken, walletId, refId }` | `{ tx }`, or `null` until Circle has created it |
 
-Errors are `{ "error": "<one line>" }` with 400, 401, 429, 502 or 503.
+Errors are `{ "error": "<one line>" }` with 400, 401, 403, 404, 429, 502 or 503. The Circle routes answer 503 when Circle wallets are not configured.
 
-`/api/demo/judge` allowlists the visitor on every listed fund token and on ClaimToken, mints 0.05 units of each fund if the wallet holds less, and sends 0.2 USDC of gas if its native balance is under 0.1. It never spends the ops wallet below 2 USDC.
+`/api/demo/judge` allowlists the visitor on ClaimToken and on the four funds offered for sale, tops each fund up to about 1.25 USDC worth (about 0.0011 ACRED, enough for a 0.001 sale) when the wallet holds less than a quarter of that, and sends 0.1 USDC of gas if its native balance is under 0.05. It never takes the ops wallet below 3 USDC. A wallet that needs nothing costs nothing.
 
 A plain quote from the command line:
 
@@ -183,13 +200,15 @@ Names only. Copy `web/.env.example` to `web/.env.local`; `pnpm sync-addresses` f
 | `NEXT_PUBLIC_MODE` | public | no | `mock` for in-memory demo data; anything else is chain mode |
 | `NEXT_PUBLIC_ARC_RPC` | public | no | Arc RPC for wagmi (default `https://rpc.testnet.arc.io`) |
 | `NEXT_PUBLIC_FUND_REGISTRY`, `NEXT_PUBLIC_NAV_ORACLE`, `NEXT_PUBLIC_ISSUER_STUB`, `NEXT_PUBLIC_CLAIM_TOKEN`, `NEXT_PUBLIC_CLAIM_WRAPPER`, `NEXT_PUBLIC_VAULT` | public | chain mode | Contract addresses |
-| `NEXT_PUBLIC_TESTNET` | public | no | Redesign branch: `false` hides the testnet strip and test-token helpers. Not in `.env.example` |
+| `NEXT_PUBLIC_TESTNET` | public | no | `false` hides the testnet strip and test-token helpers. Not in `.env.example` |
 | `ARC_RPC` | server | no | Server-side Arc RPC (defaults to `NEXT_PUBLIC_ARC_RPC`) |
 | `OPS_PRIVATE_KEY` | server secret | for demo routes and NAV push | Ops wallet: owner of every contract and the oracle forwarder |
 | `DEMO_TOKEN` | server secret | for demo switches | Required in `x-demo-token` for the issuer switch and NAV push |
-| `JUDGE_TOKEN` | server secret | no | If set, `/api/demo/judge` requires it |
-| `CRON_SECRET` | server secret | no | Bearer token Vercel cron sends to `/api/nav/push` |
-| `FUND_FEEDS` | server | for NAV push | `fund:feed` pairs, comma separated |
+| `JUDGE_TOKEN` | server secret | no | If set, `/api/demo/judge` requires it. This breaks the "Get test tokens" button, which does not send a key |
+| `CRON_SECRET` | server secret | in production | Bearer token Vercel cron sends to `/api/nav/push`. Without it the daily push gets a 401, and every fund halts once its NAV is 96 hours old |
+| `CIRCLE_API_KEY` | server secret | for Circle wallets | Calls Circle's Wallets API. Without it the Circle routes answer 503 |
+| `NEXT_PUBLIC_CIRCLE_APP_ID` | public | for Circle wallets | Shows "Circle wallet" in the connect menu |
+| `FUND_FEEDS` | server | for NAV push | `fund:feed` pairs, comma separated. All ten funds must be listed: a fund left out is never updated and halts after 96 hours |
 | `ETH_RPC` | server | no | Ethereum mainnet RPC for the pusher |
 | `ARC_DEPLOY_BLOCK` | server | for Book, sales and holdings | First block the Arc log scans start from |
 
@@ -209,8 +228,8 @@ Playwright reads `E2E_BASE_URL` and `CI`. The deploy script reads the variables 
 
 ## Security headers
 
-`next.config.ts` sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, a `Permissions-Policy` that disables camera, microphone, geolocation and payment, and `Cross-Origin-Opener-Policy: same-origin-allow-popups`. `poweredByHeader` is off.
+`next.config.ts` sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, a `Permissions-Policy` that disables camera, microphone, geolocation and payment, and `Cross-Origin-Opener-Policy: same-origin-allow-popups`. A `Content-Security-Policy` (`server/csp.ts`) blocks other sites from framing ours, plugins, a changed base address and forms sent elsewhere. The wider rules on where scripts and data may come from are report-only for now, and no address collects the reports. `poweredByHeader` is off.
 
 ## Theme
 
-`themeScript` in `components/ThemeToggle.tsx` runs before first paint and applies the `dark` class from `localStorage.theme` or the system preference. On `redesign` the fonts are Instrument Serif, Geist and Geist Mono through `next/font/google`.
+`themeScript` in `components/ThemeToggle.tsx` runs before first paint and applies the `dark` class from `localStorage.theme` or the system preference. The fonts are Inter Tight and Geist Mono, through `next/font/google`.
