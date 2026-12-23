@@ -11,6 +11,9 @@ async function readBook(): Promise<BookBody> {
   return { claims: await openClaims() };
 }
 
+// The first read after a deploy goes through the whole log history, about two minutes on the public RPC.
+export const maxDuration = 300;
+
 /// GET /api/book: claims the Vault holds, read from Arc.
 /// Cached five seconds per instance so every open tab shares one read.
 export async function GET(req: Request) {

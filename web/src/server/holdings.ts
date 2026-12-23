@@ -1,45 +1,21 @@
 import "server-only";
-import { parseAbiItem, type Address } from "viem";
+import type { Address } from "viem";
 import { addresses } from "@/lib/addresses";
-import { claimRolledEvent, wrapperAbi } from "@/lib/abi";
+import { wrapperAbi } from "@/lib/abi";
 import { arcPublic } from "@/server/arc";
-import { deployBlock, MAX_RANGE } from "@/server/logs";
-import { createScanner } from "@/server/logScan";
+import { contractLogs } from "@/server/logs";
 import { readState } from "@/server/state";
-
-const claimBought = parseAbiItem("event ClaimBought(uint256 indexed claimId, address indexed buyer, uint256 amount, uint256 usdcCost)");
-const claimRolled = parseAbiItem(claimRolledEvent);
-type BoughtLog = Awaited<ReturnType<typeof arcPublic.getLogs<typeof claimBought>>>[number];
-type RolledLog = Awaited<ReturnType<typeof arcPublic.getLogs<typeof claimRolled>>>[number];
-
-let bought: ReturnType<typeof createScanner<BoughtLog>> | null = null;
-function boughtScanner() {
-  bought ??= createScanner<BoughtLog>({ start: deployBlock(), step: MAX_RANGE, inFlight: 8, maxKeys: 500 });
-  return bought;
-}
-
-let rolled: ReturnType<typeof createScanner<RolledLog>> | null = null;
-function rolledScanner() {
-  rolled ??= createScanner<RolledLog>({ start: deployBlock(), step: MAX_RANGE, inFlight: 8, maxKeys: 500 });
-  return rolled;
-}
 
 export type KnownClaim = { claimId: string; fund: Address; symbol: string; settleAt: number; nav: string };
 
 /// Every claim this wallet has bought from the Vault, plus the ones it got for the
 /// unpaid part of a redemption, from Arc's ClaimBought and ClaimRolled logs.
 export async function claimsKnownTo(wallet: Address): Promise<KnownClaim[]> {
-  const head = await arcPublic.getBlockNumber();
-  const key = wallet.toLowerCase();
-  const [buys, rolls] = await Promise.all([
-    boughtScanner()(key, head, (fromBlock, toBlock) =>
-      arcPublic.getLogs({ address: addresses.vault, event: claimBought, args: { buyer: wallet }, fromBlock, toBlock }),
-    ),
-    rolledScanner()(key, head, (fromBlock, toBlock) =>
-      arcPublic.getLogs({ address: addresses.wrapper, event: claimRolled, args: { holder: wallet }, fromBlock, toBlock }),
-    ),
-  ]);
-  const ids = [...new Set([...buys.map((l) => l.args.claimId!), ...rolls.map((l) => l.args.newClaimId!)])];
+  const { vault, wrapper } = await contractLogs();
+  const own = (holder: string) => holder.toLowerCase() === wallet.toLowerCase();
+  const bought = vault.filter((l) => l.eventName === "ClaimBought").filter((l) => own(l.args.buyer));
+  const rolled = wrapper.filter((l) => own(l.args.holder));
+  const ids = [...new Set([...bought.map((l) => l.args.claimId), ...rolled.map((l) => l.args.newClaimId)])];
   if (ids.length === 0) return [];
   const { funds } = await readState();
   const meta = await Promise.all(

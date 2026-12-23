@@ -1,6 +1,69 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
+import { formatLog, numberToHex, parseAbi, parseEventLogs, toEventSelector, type RpcLog } from "viem";
+import { claimBoughtEvent, claimRolledEvent, claimSoldEvent, saleFeePaidEvent, vaultRolledEvent } from "@/lib/abi";
+import { addresses } from "@/lib/addresses";
+import { arcPublic } from "@/server/arc";
+import { createHistory, createQueue } from "@/server/history";
 
-/// Blocks per getLogs call; keeps public RPCs happy.
-export const MAX_RANGE = 5_000n;
-/// First block worth scanning for Earlyout logs (the deploy block).
-export const deployBlock = () => BigInt(process.env.ARC_DEPLOY_BLOCK ?? "0");
+/// Every Vault and ClaimWrapper log the app shows, shared by the Book, sales and holdings.
+const vaultEvents = parseAbi([claimSoldEvent, saleFeePaidEvent, claimBoughtEvent, vaultRolledEvent]);
+const wrapperEvents = parseAbi([claimRolledEvent]);
+const topics = [...vaultEvents, ...wrapperEvents].map((e) => toEventSelector(e));
+
+/// The public RPC refuses everything for up to half a minute after a few dozen reads, so wait that out.
+const queue = createQueue({ gapMs: 400, tries: 10, firstWaitMs: 1_000, maxWaitMs: 10_000 });
+
+async function readLogs(fromBlock: bigint, toBlock: bigint): Promise<RpcLog[]> {
+  return queue(() =>
+    arcPublic.request(
+      { method: "eth_getLogs", params: [{ address: [addresses.vault, addresses.wrapper], topics: [topics], fromBlock: numberToHex(fromBlock), toBlock: numberToHex(toBlock) }] },
+      { retryCount: 0 },
+    ),
+  );
+}
+
+/// Finished blocks never change, so each piece is read from Arc once and then kept in
+/// Next's data cache, which every server instance shares.
+const readFinished = unstable_cache(
+  (fromBlock: string, toBlock: string) => readLogs(BigInt(fromBlock), BigInt(toBlock)),
+  ["arc-logs", addresses.vault, addresses.wrapper, ...topics].map(String),
+  { revalidate: false },
+);
+
+const history = createHistory<RpcLog>({
+  start: BigInt(process.env.ARC_DEPLOY_BLOCK ?? "0"), // the deploy block
+  step: 10_000n, // the most Arc's public RPC allows in one call
+  settle: 1_000n,
+  inFlight: 8,
+  readFinished: (from, to) => readFinished(from.toString(), to.toString()),
+  readRecent: readLogs,
+});
+
+/// Those logs since the contracts were deployed, decoded and in chain order.
+export async function contractLogs() {
+  const raw = await history(await arcPublic.getBlockNumber({ cacheTime: 0 }));
+  const from = (address: string) => raw.filter((l) => l.address.toLowerCase() === address.toLowerCase()).map((l) => formatLog(l));
+  return {
+    vault: parseEventLogs({ abi: vaultEvents, logs: from(addresses.vault) }),
+    wrapper: parseEventLogs({ abi: wrapperEvents, logs: from(addresses.wrapper) }),
+  };
+}
+
+export type VaultLog = Awaited<ReturnType<typeof contractLogs>>["vault"][number];
+
+const blockTimes = new Map<bigint, Promise<number>>();
+
+/// When a log's block was made. Arc puts it in the log; other RPCs may not.
+export function logTime(l: { blockNumber: bigint | null; blockTimestamp?: bigint | null }): Promise<number> {
+  if (l.blockTimestamp) return Promise.resolve(Number(l.blockTimestamp));
+  const block = l.blockNumber!;
+  let p = blockTimes.get(block);
+  if (!p) {
+    p = arcPublic.getBlock({ blockNumber: block }).then((b) => Number(b.timestamp));
+    if (blockTimes.size > 2000) blockTimes.clear();
+    blockTimes.set(block, p);
+    p.catch(() => blockTimes.delete(block));
+  }
+  return p;
+}

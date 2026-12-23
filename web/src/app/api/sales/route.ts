@@ -6,6 +6,9 @@ import { readSales } from "@/server/sales";
 
 export const dynamic = "force-dynamic";
 
+// The first read after a deploy goes through the whole log history, about two minutes on the public RPC.
+export const maxDuration = 300;
+
 /// GET /api/sales?address=0x...: every sale paid to that wallet, from Arc's ClaimSold logs.
 export async function GET(req: Request) {
   if (!allow(req, 20)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });

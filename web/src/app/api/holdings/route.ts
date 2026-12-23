@@ -8,6 +8,9 @@ import { toWire } from "@/lib/wire";
 export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "no-store" };
 
+// The first read after a deploy goes through the whole log history, about two minutes on the public RPC.
+export const maxDuration = 300;
+
 /// GET /api/holdings?address=0x...: the claims a wallet holds, from the claims it
 /// bought or was left with after a part payment (Arc logs), with balances and payout state read on chain.
 export async function GET(req: Request) {
